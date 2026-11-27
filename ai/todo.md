@@ -146,3 +146,12 @@ To complete one:
 - [x] add a cache indicator to the mail in the list. Something small and simple. — `todo:426f337d-6325-47b4-b143-fcdd94b3999f` _(done)_
 - [x] "A new version of the app is available. [Reload] Later" comes multiple times and occasionally again without any new deployments. — `todo:1383606e-162c-4191-93ca-3382571cf63e` _(done)_
 - [x] Add Duplicate button to the rules. — `todo:d6f53d4b-60c1-4583-a6bd-b34ae84c0819` _(done)_
+- [ ] "Check remote" clears form — `todo:2714b332-b9f0-4f27-ac6c-ce6e502753cb`
+  > - Form data is lost (Remote URL, Credentials, etc.)
+  > - Error: The server answered 502.
+- [ ] Adding git remote causes error — `todo:8915fd91-352d-44f2-864d-cc068d2156bc`
+  > `fatal: could not read Username for 'https://github.com': terminal prompts disabled`
+- [ ] (Un)Mark Read button is disabled globally, not per email it's (un)marking. — `todo:601f7732-8edf-4060-be29-ee40f708403a`
+  > Add the loading spinner to the email list, too, can replace the spot for the unread indicator.
+- [ ] In the rules editor, colorize the selected mail depending on current rule match — `todo:518e3c12-a46d-406d-9c3c-be59e985e219`
+  > - make it orange or green depending on if it would match the currently open rule, as it is currently in the editor (not stale last saved).
