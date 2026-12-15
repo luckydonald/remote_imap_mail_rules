@@ -6,6 +6,7 @@ never through the remote URL or the arguments, and every message is scrubbed of 
 
 import asyncio
 import os
+import re
 import shutil
 import stat
 import sys
@@ -19,6 +20,8 @@ from pydantic import BaseModel
 REMOTE = "origin"
 KEY_NAME = "id_ed25519"
 KEY_COMMENT = "remote_imap_mail_rules"
+HTTP_URL = re.compile(r"^https?://", re.IGNORECASE)
+SSH_URL = re.compile(r"^(ssh://|[\w.-]+@[\w.-]+:)", re.IGNORECASE)
 ASKPASS = """#!{python}
 import os
 import sys
@@ -44,6 +47,31 @@ class GitConfig:
     token: str = ""
     author_name: str = "remote_imap_mail_rules"
     author_email: str = "rules@localhost"
+
+    def url_problem(self) -> str | None:
+        """Why the remote URL cannot work with the credentials, or `None`. Git would only say `terminal prompts disabled`."""
+        if not self.remote_url:
+            return None
+        # end if
+        if self.auth_method == "https" and not HTTP_URL.match(self.remote_url):
+            return "The HTTPS credentials need an https:// remote URL."
+        # end if
+        if self.auth_method == "ssh" and not SSH_URL.match(self.remote_url):
+            return "The SSH deploy key needs an SSH remote URL like git@github.com:owner/repo.git."
+        # end if
+        return None
+    # end def
+
+    def route_problem(self) -> str | None:
+        """`url_problem`, or a missing token of the HTTPS credentials."""
+        if problem := self.url_problem():
+            return problem
+        # end if
+        if self.remote_url and self.auth_method == "https" and not self.token:
+            return "The HTTPS credentials have no token, save one first."
+        # end if
+        return None
+    # end def
 # end class
 
 

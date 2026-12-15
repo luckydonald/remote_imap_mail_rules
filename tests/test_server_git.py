@@ -114,6 +114,25 @@ def test_settings_round_trip_never_returns_the_token(client: TestClient) -> None
 # end def
 
 
+def test_url_must_match_the_credentials(client: TestClient) -> None:
+    https_url, ssh_url = "https://me@github.com/me/rules.git", "git@github.com:me/rules.git"
+    assert client.put("/api/git/settings", json={**SETTINGS, "auth_method": "ssh", "remote_url": https_url}).status_code == 422
+    assert client.put("/api/git/settings", json={**SETTINGS, "auth_method": "https", "remote_url": ssh_url}).status_code == 422
+    assert client.put("/api/git/settings", json={**SETTINGS, "auth_method": "ssh", "remote_url": ssh_url}).status_code == 200
+    assert client.put("/api/git/settings", json={**SETTINGS, "auth_method": "ssh", "remote_url": "ssh://git@github.com/me/rules.git"}).status_code == 200
+    assert client.put("/api/git/settings", json={**SETTINGS, "auth_method": "https", "remote_url": https_url, "token": "t"}).status_code == 200
+# end def
+
+
+def test_push_without_a_token_says_so_instead_of_asking_git(client: TestClient) -> None:
+    body = {**SETTINGS, "auth_method": "https", "username": "me", "remote_url": "https://me@github.com/me/rules.git"}
+    assert client.put("/api/git/settings", json=body).status_code == 200
+    client.post("/api/git/init")
+    response = client.post("/api/git/push")
+    assert response.status_code == 502 and "no token" in response.json()["detail"]
+# end def
+
+
 def test_auto_push_needs_auto_commit(client: TestClient) -> None:
     assert client.put("/api/git/settings", json={**SETTINGS, "auto_commit": False, "auto_push": True}).status_code == 422
 # end def

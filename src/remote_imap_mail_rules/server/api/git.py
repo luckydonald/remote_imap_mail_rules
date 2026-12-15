@@ -5,7 +5,7 @@ from typing import Literal
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from ..git_repo import GitError
+from ..git_repo import GitConfig, GitError
 from ..git_service import AuthMethod, GitService, GitState
 
 router = APIRouter()
@@ -55,6 +55,9 @@ async def put_settings(request: Request, update: GitSettingsUpdate) -> GitState:
     # end if
     if update.remote_url.startswith("-"):
         raise HTTPException(status_code=422, detail="The remote URL must not start with a dash.")
+    # end if
+    if problem := GitConfig(remote_url=update.remote_url, auth_method=update.auth_method).url_problem():
+        raise HTTPException(status_code=422, detail=problem)
     # end if
     values = update.model_dump(exclude={"token"})
     try:

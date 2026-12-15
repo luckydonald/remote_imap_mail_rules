@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { describeError } from '@/model/http'
-import { remoteWithUser } from '@/model/git-url'
+import { remoteWithUser, urlForAuth, urlMatchesAuth } from '@/model/git-url'
 import {
   fetchGitState,
   generateSshKey,
@@ -96,6 +96,30 @@ async function copyKey(): Promise<void> {
 function toggleAutoCommit(): void {
   // Pushing automatically needs committing automatically.
   if (form.value && !form.value.auto_commit) form.value.auto_push = false
+}
+
+// Switching the credentials adapts the remote URL, so it cannot end up as an https URL for the SSH key or the other way round.
+watch(
+  () => form.value?.auth_method,
+  (method, previous) => {
+    if (!form.value || !method || !previous) return
+    const url = urlForAuth(form.value.remote_url, method)
+    form.value.remote_url = method === 'https' ? remoteWithUser(url, form.value.username) : url
+  },
+)
+
+/** The URL converted for the chosen credentials when it does not fit them, else `null`. */
+const urlFix = computed(() => {
+  if (!form.value || urlMatchesAuth(form.value.remote_url, form.value.auth_method)) return null
+  const fixed = urlForAuth(form.value.remote_url, form.value.auth_method)
+  return fixed === form.value.remote_url ? null : fixed
+})
+const urlMismatch = computed(
+  () => !!form.value && !urlMatchesAuth(form.value.remote_url, form.value.auth_method),
+)
+
+function applyUrlFix(): void {
+  if (form.value && urlFix.value) form.value.remote_url = urlFix.value
 }
 
 // The HTTPS username is part of the remote URL (`https://user@host/…`), so git never asks for it.
@@ -205,6 +229,16 @@ onMounted(() => void load())
           Push automatically after each commit
         </label>
         <label>Remote URL <input v-model="form.remote_url" name="remote_url" /></label>
+        <p v-if="urlMismatch" class="hint error" name="url-mismatch">
+          {{
+            form.auth_method === 'ssh'
+              ? 'The SSH deploy key needs an SSH URL like git@github.com:owner/repo.git.'
+              : 'The HTTPS credentials need an https:// URL.'
+          }}
+          <button v-if="urlFix" type="button" class="ghost" name="fix-url" @click="applyUrlFix">
+            Use {{ urlFix }}
+          </button>
+        </p>
         <label>Branch <input v-model="form.branch" name="branch" required /></label>
         <label>Author name <input v-model="form.author_name" name="author_name" required /></label>
         <label
@@ -254,7 +288,7 @@ onMounted(() => void load())
           </div>
         </div>
         <div class="row">
-          <button type="submit" :disabled="busy">Save</button>
+          <button type="submit" :disabled="busy || urlMismatch">Save</button>
         </div>
       </form>
     </template>

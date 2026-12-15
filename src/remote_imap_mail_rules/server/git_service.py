@@ -94,6 +94,9 @@ class GitService:
         """Runs one action by hand; a failure is remembered for the status and re-raised. Returns `False` for a commit with nothing to commit."""
         _, config = await self.load()
         try:
+            if action in ("push", "fetch") and (problem := config.route_problem()):
+                raise GitError(problem)
+            # end if
             result = True
             if action == "init":
                 await self.repo.init(config)
