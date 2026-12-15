@@ -24,16 +24,18 @@ Intended outcome, one commit each:
 - Test: `frontend/src/__tests__/git-url.spec.ts` (Vitest): empty username, username added, username replaced, existing userinfo removed, `git@` / `ssh://` URLs untouched.
 - Fold the pending prompt commit `7c6dcd27 ai: updated prompt` into this commit (lplp rule 2).
 
-## Commit 2: credential route checked before git runs
+## Commit 2: credential route follows the URL, mismatches are blocked
 
-- `src/remote_imap_mail_rules/server/api/git.py` (`put_settings`, next to the existing 422 checks): `auth_method == "ssh"` with an `https://` remote is 422 "Use an SSH URL (git@host:owner/repo.git) with the SSH deploy key."; `auth_method == "https"` with a non-HTTPS remote is 422; `auth_method == "https"` with no stored token and no token in the request is 422 "Save a token first.".
-- `src/remote_imap_mail_rules/server/git_service.py` (`GitService.load`): the same check at run time, raising `GitError` so existing `last_error` handling shows it, for settings saved before this change.
-- `frontend/src/components/GitView.vue`: show the same hint next to the URL field (SSH key + https URL shows the warning, disables Push).
-- Tests: `tests/test_server_git.py` (422 cases and the run-time `GitError` case), using the existing `GitSettingsUpdate` fixture style.
+- `frontend/src/model/git-url.ts`: add `urlForAuth(url, method)` converting between `https://host/owner/repo.git` and `git@host:owner/repo.git` (`ssh://` accepted as SSH), and `urlMatchesAuth(url, method)`.
+- `frontend/src/components/GitView.vue`: switching Credentials between HTTPS token and SSH deploy key rewrites the base URL reactively with `urlForAuth` (a watcher on `form.auth_method`; the username from commit 1 is only applied for HTTPS).
+- A mismatch (for example a hand-typed https URL under the SSH key) disables Save and shows a hint under the URL field with a quick-fix button, `Use <converted URL>`, which applies `urlForAuth`.
+- `src/remote_imap_mail_rules/server/api/git.py` (`put_settings`, next to the existing 422 checks): the same mismatch is a 422, and `auth_method == "https"` with no stored token and none in the request is 422 "Save a token first.".
+- `src/remote_imap_mail_rules/server/git_service.py` (`GitService.load`): the same check at run time, raising `GitError` so the existing `last_error` handling shows it, for settings saved before this change.
+- Tests: `frontend/src/__tests__/git-url.spec.ts` (conversions both ways, mismatch detection) and `tests/test_server_git.py` (422 cases and the run-time `GitError` case).
 
 ## Verification
 
 - `uv run pytest tests/test_server_git.py tests/test_coolify_compose.py`
 - `cd frontend && yarn test` (git-url and git-api specs), `yarn lint`, `yarn build` (type check)
-- Manual: `/settings/git` with HTTPS + username + token, Save, Push. Expect no "Username" prompt; with the SSH key and an https URL, Save is refused with the hint.
+- Manual: `/settings/git` with HTTPS + username + token, Save, Push. Expect no "Username" prompt; switching to the SSH key rewrites the URL, and a hand-typed mismatch disables Save and offers the quick fix.
 - No commits without the lplp procedure; push only if the user asks.

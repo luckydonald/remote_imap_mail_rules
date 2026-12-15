@@ -1565,3 +1565,9 @@ Tip: when you need the user to run a command, put it alone in a ```sh run block 
 > </details>
 >
 
+❯ Plan denied.
+
+❯ If I switch from _HTTPS token_ to _SSH deploy key_ or back, this should automatically adapt the URL in the frontend reactively, hence preventing this error in the first place. If there's a missmatch don't allow to save, but give a quick fix to solve it under the URL field.
+
+❯ Plan accepted, auto mode.
+

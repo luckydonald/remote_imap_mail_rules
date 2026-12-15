@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { describeError } from '@/model/http'
+import { remoteWithUser } from '@/model/git-url'
 import {
   fetchGitState,
   generateSshKey,
@@ -96,6 +97,16 @@ function toggleAutoCommit(): void {
   // Pushing automatically needs committing automatically.
   if (form.value && !form.value.auto_commit) form.value.auto_push = false
 }
+
+// The HTTPS username is part of the remote URL (`https://user@host/…`), so git never asks for it.
+watch(
+  () => (form.value?.auth_method === 'https' ? form.value.username : null),
+  (username) => {
+    if (form.value && username !== null) {
+      form.value.remote_url = remoteWithUser(form.value.remote_url, username)
+    }
+  },
+)
 
 onMounted(() => void load())
 </script>
