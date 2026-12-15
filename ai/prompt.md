@@ -1515,3 +1515,53 @@ Tip: when you need the user to run a command, put it alone in a ```sh run block 
 
 ❯ Plan accepted.
 
+❯ Fix git push with lplp commit style, one commit each:
+- Fix `fatal: could not read Username for 'https://github.com': terminal prompts disabled` by providing a git username field, which constructs a `username@` to the URL (reactive in the frontend). I used Credentials: SSH deploy key, with a `ssh-ed25519` generated on the server.
+- Also fix `fatal: could not read Password for 'https://luckydonald@github.com': terminal prompts disabled`
+
+❯ Question answered.
+> <details><summary>
+>
+>> 1. Both errors fit one cause: the remote URL is HTTPS (`https://github.com/...`) while the auth method is the SSH deploy key. The askpass helper is only wired for the HTTPS method, so under SSH git never gets a username or password, and GitHub's HTTPS endpoint does not accept a deploy key. Which setup should git push use?
+>
+> (click to expand)
+>
+> </summary>
+>
+>> **Auth route** (1/1) <kbd>Single Select</kbd><br>
+>> Both errors fit one cause: the remote URL is HTTPS (`https://github.com/...`) while the auth method is the SSH deploy key. The askpass helper is only wired for the HTTPS method, so under SSH git never gets a username or password, and GitHub's HTTPS endpoint does not accept a deploy key. Which setup should git push use?
+> - [ ] 1\. SSH remote (Recommended)
+>   - _Keep the SSH deploy key. Use a git@github.com:owner/repo.git remote URL. The username and password fields are not needed. The plan adds a check that rejects an HTTPS URL under SSH with a clear message._
+> - [ ] 2\. HTTPS with username + token
+>   - _Keep the HTTPS URL. Add a username field that builds user@ into the URL in the frontend (your first fix). Set the password to a GitHub token. The SSH key is then unused for this remote._
+> - [ ] 3\. Both, chosen per remote
+>   - _Accept either an SSH or an HTTPS URL. The auth method follows the URL scheme, with the username field shown for HTTPS, and the password taken from the token._
+> - [x] 4\. _Type something:_
+>   - > We are talking about the auto-git-push of the config file here, not this repo's remote.
+>
+> </details>
+>
+
+❯ Question answered.
+> <details><summary>
+>
+>> 1. Understood: this is the app's rules-folder auto-push (Git settings: remote URL, auth method), not this repo's remote. In that settings screen the remote URL is HTTPS while the auth method is SSH deploy key. Which should the app's push use?
+>
+> (click to expand)
+>
+> </summary>
+>
+>> **App push auth** (1/1) <kbd>Single Select</kbd><br>
+>> Understood: this is the app's rules-folder auto-push (Git settings: remote URL, auth method), not this repo's remote. In that settings screen the remote URL is HTTPS while the auth method is SSH deploy key. Which should the app's push use?
+> - [ ] 1\. SSH remote (Recommended)
+>   - _Keep the SSH deploy key. The remote URL becomes git@github.com:owner/repo.git. Username and password fields are not used. The app rejects an HTTPS URL under SSH with a clear message instead of git's prompt error._
+> - [ ] 2\. HTTPS with username + token
+>   - _Keep the HTTPS URL. The username field builds user@ into the URL in the UI as you typed it, and the password is a GitHub token. The SSH key is not used for this remote._
+> - [ ] 3\. Accept both, by URL scheme
+>   - _The auth follows the URL: ssh:// or git@ uses the deploy key, https:// uses the username and token. The username field shows for HTTPS only._
+> - [x] 4\. _Type something:_
+>   - > Depending on the **Credentials** settings under `/settings/git`.
+>
+> </details>
+>
+
