@@ -1588,3 +1588,5 @@ If I remember right, we log movements of mail, so we can query that database for
 
 ❯ Plan accepted, auto mode.
 
+❯ Do the `yarn format` as separate commit.
+

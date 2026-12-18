@@ -285,11 +285,14 @@ describe('loaded images and styles', () => {
 
 describe('allowed variant in the cache', () => {
   it('a later plain fetch asks for what was allowed and keeps the allowed copy', async () => {
-    const spy = vi.spyOn(mailApi, 'getMessage').mockImplementation(async (_a, _f, uid, options) => ({
-      ...detail(uid),
-      remote_images_allowed: Boolean(options?.remoteImages),
-      styles_allowed: Boolean(options?.styles),
-    }) as Detail)
+    const spy = vi.spyOn(mailApi, 'getMessage').mockImplementation(
+      async (_a, _f, uid, options) =>
+        ({
+          ...detail(uid),
+          remote_images_allowed: Boolean(options?.remoteImages),
+          styles_allowed: Boolean(options?.styles),
+        }) as Detail,
+    )
     await readMail('a', 'INBOX', 1, { remoteImages: true }, RULES)
     await readMail('a', 'INBOX', 1, {}, RULES, false)
     expect(spy).toHaveBeenLastCalledWith('a', 'INBOX', 1, { remoteImages: true, styles: false })

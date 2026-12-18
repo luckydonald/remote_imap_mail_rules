@@ -65,8 +65,9 @@ const store = useStore()
           ]"
         />
         <p class="hint">
-          Marks an unread mail read by itself, in the full screen mail view only (not in the example mail panel of the rule editor). A mail you mark
-          unread by hand stays unread until you open it again. This needs ACTIONS_ENABLED=true on the server and is kept there, so every
+          Marks an unread mail read by itself, in the full screen mail view only (not in the example
+          mail panel of the rule editor). A mail you mark unread by hand stays unread until you open
+          it again. This needs ACTIONS_ENABLED=true on the server and is kept there, so every
           browser has the same.
         </p>
       </section>
@@ -108,8 +109,9 @@ const store = useStore()
         </label>
         <p class="hint">
           The INBOX follows the newest-mails setting. A mail leaves the cache once it is read,
-          unless it is one of the newest INBOX mails, and after the days above without a visit. Attachments are never cached. These settings are
-          kept on the server, so every browser has the same.
+          unless it is one of the newest INBOX mails, and after the days above without a visit.
+          Attachments are never cached. These settings are kept on the server, so every browser has
+          the same.
         </p>
       </section>
     </OnlineOnly>

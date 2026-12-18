@@ -12,14 +12,20 @@ it('emits independent template variables and retains a value variable across kin
   const value = wrapper.findAll('.field-value')[1]!
 
   await value.get('button').trigger('click')
-  expect(wrapper.emitted('update:modelValue')?.[0]).toEqual([{ relative: true, value: { var: 'value' } }])
+  expect(wrapper.emitted('update:modelValue')?.[0]).toEqual([
+    { relative: true, value: { var: 'value' } },
+  ])
   await wrapper.setProps({ modelValue: { relative: true, value: { var: 'value' } } })
   await kind.get('select').setValue('absolute')
-  expect(wrapper.emitted('update:modelValue')?.[1]).toEqual([{ relative: false, value: { var: 'value' } }])
+  expect(wrapper.emitted('update:modelValue')?.[1]).toEqual([
+    { relative: false, value: { var: 'value' } },
+  ])
 
   await wrapper.setProps({ modelValue: { relative: false, value: { var: 'cutoff' } } })
   await kind.get('button').trigger('click')
-  expect(wrapper.emitted('update:modelValue')?.[2]).toEqual([{ relative: { var: 'relative' }, value: { var: 'cutoff' } }])
+  expect(wrapper.emitted('update:modelValue')?.[2]).toEqual([
+    { relative: { var: 'relative' }, value: { var: 'cutoff' } },
+  ])
 })
 
 it('offers a plain text value when a variable chooses the kind', async () => {
@@ -43,7 +49,5 @@ it('keeps the fixed date controls outside templates', async () => {
   })
   expect(wrapper.findAll('button')).toHaveLength(0)
   await wrapper.get('input[type=datetime-local]').setValue('2026-11-19T09:00')
-  expect(wrapper.emitted('update:modelValue')).toEqual([
-    [{ value: '2026-11-19T09:00:00Z' }],
-  ])
+  expect(wrapper.emitted('update:modelValue')).toEqual([[{ value: '2026-11-19T09:00:00Z' }]])
 })

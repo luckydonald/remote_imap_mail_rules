@@ -101,11 +101,9 @@ describe('app updates', () => {
     fake.options().onRegisteredSW?.('/sw.js', waiting)
     expect(fake.updateSW).toHaveBeenCalledTimes(1)
     // A load without a waiting worker rearms it.
-    fake
-      .options()
-      .onRegisteredSW?.('/sw.js', {
-        update: vi.fn<() => void>(),
-      } as unknown as ServiceWorkerRegistration)
+    fake.options().onRegisteredSW?.('/sw.js', {
+      update: vi.fn<() => void>(),
+    } as unknown as ServiceWorkerRegistration)
     fake.options().onRegisteredSW?.('/sw.js', waiting)
     expect(fake.updateSW).toHaveBeenCalledTimes(2)
   })

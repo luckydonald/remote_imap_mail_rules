@@ -140,26 +140,29 @@ export function usePrefs() {
     }
   }
 
-  watch([cacheUnread, cacheOpenedUnread, cacheInbox, cacheInboxCount, cacheMaxAgeDays, autoRead], () => {
-    // Nothing is sent before the server's values are in (they would overwrite them), nor while a number field is empty.
-    if (
-      serverCache === null ||
-      !validNumber(cacheInboxCount.value) ||
-      !validNumber(cacheMaxAgeDays.value)
-    )
-      return
-    if (JSON.stringify(serverValues()) === serverCache) return
-    if (sendTimer !== null) clearTimeout(sendTimer)
-    sendTimer = setTimeout(async () => {
-      sendTimer = null
-      const values = serverValues()
-      try {
-        serverCache = JSON.stringify(await saveSettings(values))
-      } catch {
-        // Offline or refused: the next load takes the server's values again.
-      }
-    }, 500)
-  })
+  watch(
+    [cacheUnread, cacheOpenedUnread, cacheInbox, cacheInboxCount, cacheMaxAgeDays, autoRead],
+    () => {
+      // Nothing is sent before the server's values are in (they would overwrite them), nor while a number field is empty.
+      if (
+        serverCache === null ||
+        !validNumber(cacheInboxCount.value) ||
+        !validNumber(cacheMaxAgeDays.value)
+      )
+        return
+      if (JSON.stringify(serverValues()) === serverCache) return
+      if (sendTimer !== null) clearTimeout(sendTimer)
+      sendTimer = setTimeout(async () => {
+        sendTimer = null
+        const values = serverValues()
+        try {
+          serverCache = JSON.stringify(await saveSettings(values))
+        } catch {
+          // Offline or refused: the next load takes the server's values again.
+        }
+      }, 500)
+    },
+  )
 
   return {
     loadServerSettings,

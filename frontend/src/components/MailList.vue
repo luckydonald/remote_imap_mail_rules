@@ -39,7 +39,8 @@ const store = useStore()
             class="cached"
             title="Available offline"
             aria-label="Available offline"
-          >⬇</span>
+            >⬇</span
+          >
           <span class="subject">
             <span class="subject-text">
               <span v-if="mail.flagged" aria-label="Flagged">🚩 </span
