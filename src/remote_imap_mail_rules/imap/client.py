@@ -20,6 +20,7 @@ from .fetch import parse_fetch, parse_folder_counts, parse_folder_state, parse_l
 from .models import FetchedMessage, FolderCounts, FolderInfo, FolderState, Moved, RawMessage
 from .sexpr import Chunk
 from .transfer import decode_transfer
+from .utf7 import encode_folder_name
 
 FETCH_FIELDS = "(UID FLAGS INTERNALDATE RFC822.SIZE BODYSTRUCTURE BODY.PEEK[HEADER])"
 FETCH_FIELDS_CONDSTORE = "(UID FLAGS INTERNALDATE RFC822.SIZE BODYSTRUCTURE BODY.PEEK[HEADER] MODSEQ)"
@@ -283,9 +284,10 @@ class ImapClient(AbstractAsyncContextManager["ImapClient"]):
     async def resolve_folder(self, name: str) -> str:
         """The server's real name for a folder as written in a rule, where `/` means subfolder.
 
-        A name the server lists is kept. Otherwise `/` becomes the server's delimiter, the namespace prefix (`INBOX.` on Dovecot) is added
+        Non-ASCII characters are written as modified UTF-7 first, as the wire needs. A name the server lists is kept. Otherwise `/` becomes the server's delimiter, the namespace prefix (`INBOX.` on Dovecot) is added
         if the server keeps its folders there, and case is ignored. A folder that does not exist yet gets the converted, prefixed name.
         """
+        name = encode_folder_name(name)
         found = await self.list_folders("*")
         listed = [info.name for info in found]
         if name in listed:

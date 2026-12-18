@@ -25,3 +25,32 @@ def decode_folder_name(name: str) -> str:
     """`Entw&APw-rfe` becomes `Entwürfe`. Names that are no valid modified UTF-7 are returned unchanged."""
     return SHIFTED_RE.sub(decode_shifted, name)
 # end def
+
+
+def encode_folder_name(name: str) -> str:
+    """`Entwürfe` becomes `Entw&APw-rfe`. A name of printable ASCII only is returned unchanged, it is plain or already encoded."""
+    if all(0x20 <= ord(char) <= 0x7E for char in name):
+        return name
+    # end if
+    out: list[str] = []
+    run: list[str] = []
+
+    def flush() -> None:
+        if run:
+            encoded = base64.b64encode("".join(run).encode("utf-16-be")).decode("ascii").rstrip("=").replace("/", ",")
+            out.append(f"&{encoded}-")
+            run.clear()
+        # end if
+    # end def
+
+    for char in name:
+        if 0x20 <= ord(char) <= 0x7E:
+            flush()
+            out.append("&-" if char == "&" else char)
+        else:
+            run.append(char)
+        # end if
+    # end for
+    flush()
+    return "".join(out)
+# end def

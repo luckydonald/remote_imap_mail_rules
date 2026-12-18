@@ -5,7 +5,7 @@ import base64
 from remote_imap_mail_rules.imap.client import ImapClient
 from remote_imap_mail_rules.imap.fetch import parse_list
 from remote_imap_mail_rules.imap.transfer import decode_transfer
-from remote_imap_mail_rules.imap.utf7 import decode_folder_name
+from remote_imap_mail_rules.imap.utf7 import decode_folder_name, encode_folder_name
 
 from .fake_imap import FakeServer
 from .test_imap import ACCOUNT, make_settings
@@ -97,4 +97,13 @@ def test_decode_transfer() -> None:
     assert decode_transfer("quoted-printable", b"caf=C3=A9") == "café".encode()
     assert decode_transfer("7bit", b"raw") == b"raw"
     assert decode_transfer(None, b"raw") == b"raw"
+# end def
+
+
+def test_encode_folder_name_round_trip() -> None:
+    for name in ["Entwürfe", "Boxed In/🔀 Sorted/🗞️ Promotions", "A & ü", "INBOX.plain"]:
+        assert decode_folder_name(encode_folder_name(name)) == name
+    # end for
+    assert encode_folder_name("Entw&APw-rfe") == "Entw&APw-rfe"
+    assert encode_folder_name("Entwürfe") == "Entw&APw-rfe"
 # end def
