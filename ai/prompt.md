@@ -1574,3 +1574,7 @@ Tip: when you need the user to run a command, put it alone in a ```sh run block 
 ❯ Error:
 `Failed to move to Boxed In/🔀 Sorted/🗞️ Promotions: move to INBOX.Boxed In.🔀 Sorted.🗞️ Promotions failed: NO [b'Mailbox name is not valid mUTF-7 (0.001 + 0.000 secs).']`
 
+❯ It should update the fetched email cache when styles and/or images are allowed, to no longer keep the style-/image-less variant cached but instead the allowed one going forward, keeping the state of that allowance and it's resulting HTML in cache basically.
+
+❯ Plan accepted, auto mode.
+

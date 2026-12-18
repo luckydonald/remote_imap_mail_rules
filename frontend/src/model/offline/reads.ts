@@ -19,6 +19,8 @@ import {
   loadDetail,
   loadFolders,
   loadPage,
+  loadedFor,
+  rememberLoaded,
   saveAccounts,
   saveDetail,
   saveFolders,
@@ -86,8 +88,15 @@ export async function readMail(
   opened = true,
 ): Promise<Detail> {
   try {
-    const found = await getMessage(accountId, folder, uid, options)
+    // What the user allowed for this mail before is always asked for again, so the cache keeps the allowed variant.
+    const loaded = await loadedFor(accountId, folder, uid)
+    const wanted: BodyOptions = {
+      remoteImages: Boolean(options.remoteImages) || Boolean(loaded.remoteImages),
+      styles: Boolean(options.styles) || Boolean(loaded.styles),
+    }
+    const found = await getMessage(accountId, folder, uid, wanted)
     setOnline(true)
+    await rememberLoaded(accountId, folder, uid, wanted)
     await saveDetail(accountId, folder, found, rules, opened)
     return found
   } catch (caught) {

@@ -1,6 +1,8 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Detail, Folder, Page, Summary } from '@/model/mail-api'
+import * as mailApi from '@/model/mail-api'
+import { readMail } from '@/model/offline/reads'
 import {
   cachedUids,
   loadDetail,
@@ -278,5 +280,27 @@ describe('loaded images and styles', () => {
     expect(await loadedFor('a', 'INBOX', 2)).toEqual({ remoteImages: false, styles: true })
     await clearAll()
     expect(await loadedFor('a', 'INBOX', 2)).toEqual({})
+  })
+})
+
+describe('allowed variant in the cache', () => {
+  it('a later plain fetch asks for what was allowed and keeps the allowed copy', async () => {
+    const spy = vi.spyOn(mailApi, 'getMessage').mockImplementation(async (_a, _f, uid, options) => ({
+      ...detail(uid),
+      remote_images_allowed: Boolean(options?.remoteImages),
+      styles_allowed: Boolean(options?.styles),
+    }) as Detail)
+    await readMail('a', 'INBOX', 1, { remoteImages: true }, RULES)
+    await readMail('a', 'INBOX', 1, {}, RULES, false)
+    expect(spy).toHaveBeenLastCalledWith('a', 'INBOX', 1, { remoteImages: true, styles: false })
+    const cached = await loadDetail('a', 'INBOX', 1)
+    expect(cached?.remote_images_allowed).toBe(true)
+    spy.mockRestore()
+  })
+
+  it('saveDetail does not replace an allowed copy by a plain one', async () => {
+    await saveDetail('a', 'INBOX', { ...detail(1), styles_allowed: true } as Detail, RULES, true)
+    await saveDetail('a', 'INBOX', { ...detail(1), styles_allowed: false } as Detail, RULES, true)
+    expect((await loadDetail('a', 'INBOX', 1))?.styles_allowed).toBe(true)
   })
 })

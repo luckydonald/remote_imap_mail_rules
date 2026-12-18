@@ -193,6 +193,13 @@ export async function saveDetail(
   const old = await dbGet<DetailRecord>('details', key)
   const list = await dbGet<ListRecord>('lists', listKey(accountId, folder))
   const index = list ? list.messages.findIndex((item) => item.uid === detail.uid) : -1
+  // Never swap the allowed variant (remote images / styles) for a plainer one of the same mail.
+  if (
+    old &&
+    ((old.detail.remote_images_allowed && !detail.remote_images_allowed) ||
+      (old.detail.styles_allowed && !detail.styles_allowed))
+  )
+    return
   const wasOpened = opened || (old?.reasons.includes('opened') ?? false)
   const reasons = reasonsFor(rules, folder, detail.seen, wasOpened, index >= 0 ? index : null)
   if (reasons.length === 0) return

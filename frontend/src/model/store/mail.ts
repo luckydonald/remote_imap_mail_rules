@@ -14,7 +14,6 @@ import {
   loadPage,
   markSeen,
   purge,
-  rememberLoaded,
   removeMail,
   wanted,
   type CacheRules,
@@ -547,7 +546,6 @@ export function useMail(prefs: ReturnType<typeof usePrefs>) {
     try {
       const found = await readMail(id, name, uid, bodyOptions.value, cacheRules())
       if (ticket === detailTicket) detail.value = found
-      await rememberLoaded(id, name, uid, bodyOptions.value)
       await refreshCached()
     } catch (caught) {
       if (ticket === detailTicket) fail('Could not load the message', caught)
