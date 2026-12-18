@@ -1578,3 +1578,7 @@ Tip: when you need the user to run a command, put it alone in a ```sh run block 
 
 ❯ Plan accepted, auto mode.
 
+❯ Currently it seems like there is no proper path to remove a (re)moved mail from the browser's cache etc.
+It seems the browser tries to fetch it but the server responds some 502. Maybe it's because it was moved.
+If I remember right, we log movements of mail, so we can query that database for what we try to open and respond with a moved status. The frontend then would display the mail still, but internally move it to the right album, keeping this view open until closed. A banner on top tells that it's already moved to … or deleted (in which case it's obviously a gone status, handled by not attempting to load something else instead).
+
