@@ -99,7 +99,9 @@ function checkAutoRead(): void {
   const ready = !showHtml.value || frameLoaded
   const marker = endMarker.value
   const atEnd =
-    ready && marker !== null && reachedEnd(marker.getBoundingClientRect().bottom, visibleBottom(marker))
+    ready &&
+    marker !== null &&
+    reachedEnd(marker.getBoundingClientRect().bottom, visibleBottom(marker))
   if (!autoReadDue(store.autoRead, atEnd)) return
   waitingUid = null
   void store.setSeen(true)
@@ -140,92 +142,110 @@ const unreadLabel = computed(() => (store.detail?.seen ? 'Mark unread' : 'Mark r
     </header>
     <p v-if="store.error" class="message error" role="alert">{{ store.error }}</p>
     <p v-else-if="store.selectedUid === null" class="hint empty">No message selected.</p>
-    <MailSpinner v-else-if="!store.detail" />
+    <MailSpinner v-else-if="!store.detail && !store.fate" />
     <template v-else>
-      <h2 class="subject">{{ store.detail.subject || '(no subject)' }}</h2>
-      <dl class="meta">
-        <dt>From</dt>
-        <dd>{{ addressList([store.detail.sender]) }}</dd>
-        <template v-if="store.detail.to.length">
-          <dt>To</dt>
-          <dd>{{ addressList(store.detail.to) }}</dd>
-        </template>
-        <template v-if="store.detail.cc.length">
-          <dt>Cc</dt>
-          <dd>{{ addressList(store.detail.cc) }}</dd>
-        </template>
-        <dt>Date</dt>
-        <dd>{{ fullDate(store.detail.date) }}</dd>
-      </dl>
-      <details :key="store.detail.uid" class="all-headers">
-        <summary>All headers ({{ store.detail.headers.length }})</summary>
-        <dl>
-          <template v-for="(header, index) in store.detail.headers" :key="index">
-            <dt>{{ header.name }}</dt>
-            <dd>{{ header.value }}</dd>
-          </template>
-        </dl>
-      </details>
-      <MailAddCondition v-if="compact && store.context" :context="store.context" />
-      <ul v-if="store.detail.attachments.some((item) => !item.inline)" class="attachments">
-        <li v-for="item in store.detail.attachments.filter((a) => !a.inline)" :key="item.part">
-          <a :href="item.url" :download="item.filename ?? undefined">
-            📎 {{ item.filename ?? `part ${item.part}` }}
-            <span class="muted">{{ fileSize(item.size) }}</span>
-          </a>
-        </li>
-      </ul>
-      <details v-if="showHtml && store.detail.blocked_images.length" class="blocked-images">
-        <summary>Blocked images ({{ store.detail.blocked_images.length }})</summary>
-        <ul>
-          <li v-for="url in store.detail.blocked_images" :key="url">
-            <a :href="url" target="_blank" rel="noreferrer noopener">{{ url }}</a>
-          </li>
-        </ul>
-      </details>
-      <p v-if="showHtml && store.detail.broken_embeds.length" class="hint broken-embeds">
-        {{ store.detail.broken_embeds.length }} embedded image(s) are missing from this mail.
-      </p>
-      <p
-        v-if="showHtml && (store.detail.styles_blocked || store.detail.blocked_images.length)"
-        class="hint load-actions"
-      >
-        <template v-if="store.detail.styles_blocked">
-          <span class="styles-blocked">The styles of this mail are not shown.</span>
+      <p v-if="store.fate" class="message fate" :class="store.fate.status" role="status">
+        <template v-if="store.fate.status === 'gone'">This mail was deleted.</template>
+        <template v-else>
+          This mail was already moved<template v-if="store.fate.folder">
+            to <strong>{{ store.fate.folder }}</strong></template
+          >.
           <button
+            v-if="store.fate.folder && store.fate.uid !== null"
             type="button"
-            class="ghost load-styles"
-            :disabled="!store.isOnline"
-            :title="store.isOnline ? undefined : 'Not available offline'"
-            @click="store.allow({ styles: true })"
+            class="ghost open-moved"
+            @click="store.openMoved()"
           >
-            Load styles
+            Open there
           </button>
         </template>
-        <button
-          v-if="store.detail.blocked_images.length"
-          type="button"
-          class="ghost load-remote"
-          :disabled="!store.isOnline"
-          :title="store.isOnline ? undefined : 'Not available offline'"
-          @click="store.allow({ remoteImages: true })"
-        >
-          Load remote images
-        </button>
       </p>
-      <iframe
-        v-if="showHtml && store.detail.html"
-        ref="frame"
-        class="body-frame"
-        title="Message body"
-        sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
-        :srcdoc="frameDocument(store.detail.html, remote)"
-        @load="track"
-      />
-      <pre v-else-if="store.detail.text" class="body-text">{{ store.detail.text }}</pre>
-      <p v-else class="hint">This message has no text.</p>
-      <MailLog :events="store.events" :offline="store.eventsOffline" />
-      <div ref="endMarker" class="end-marker" aria-hidden="true"></div>
+      <template v-if="store.detail">
+        <h2 class="subject">{{ store.detail.subject || '(no subject)' }}</h2>
+        <dl class="meta">
+          <dt>From</dt>
+          <dd>{{ addressList([store.detail.sender]) }}</dd>
+          <template v-if="store.detail.to.length">
+            <dt>To</dt>
+            <dd>{{ addressList(store.detail.to) }}</dd>
+          </template>
+          <template v-if="store.detail.cc.length">
+            <dt>Cc</dt>
+            <dd>{{ addressList(store.detail.cc) }}</dd>
+          </template>
+          <dt>Date</dt>
+          <dd>{{ fullDate(store.detail.date) }}</dd>
+        </dl>
+        <details :key="store.detail.uid" class="all-headers">
+          <summary>All headers ({{ store.detail.headers.length }})</summary>
+          <dl>
+            <template v-for="(header, index) in store.detail.headers" :key="index">
+              <dt>{{ header.name }}</dt>
+              <dd>{{ header.value }}</dd>
+            </template>
+          </dl>
+        </details>
+        <MailAddCondition v-if="compact && store.context" :context="store.context" />
+        <ul v-if="store.detail.attachments.some((item) => !item.inline)" class="attachments">
+          <li v-for="item in store.detail.attachments.filter((a) => !a.inline)" :key="item.part">
+            <a :href="item.url" :download="item.filename ?? undefined">
+              📎 {{ item.filename ?? `part ${item.part}` }}
+              <span class="muted">{{ fileSize(item.size) }}</span>
+            </a>
+          </li>
+        </ul>
+        <details v-if="showHtml && store.detail.blocked_images.length" class="blocked-images">
+          <summary>Blocked images ({{ store.detail.blocked_images.length }})</summary>
+          <ul>
+            <li v-for="url in store.detail.blocked_images" :key="url">
+              <a :href="url" target="_blank" rel="noreferrer noopener">{{ url }}</a>
+            </li>
+          </ul>
+        </details>
+        <p v-if="showHtml && store.detail.broken_embeds.length" class="hint broken-embeds">
+          {{ store.detail.broken_embeds.length }} embedded image(s) are missing from this mail.
+        </p>
+        <p
+          v-if="showHtml && (store.detail.styles_blocked || store.detail.blocked_images.length)"
+          class="hint load-actions"
+        >
+          <template v-if="store.detail.styles_blocked">
+            <span class="styles-blocked">The styles of this mail are not shown.</span>
+            <button
+              type="button"
+              class="ghost load-styles"
+              :disabled="!store.isOnline"
+              :title="store.isOnline ? undefined : 'Not available offline'"
+              @click="store.allow({ styles: true })"
+            >
+              Load styles
+            </button>
+          </template>
+          <button
+            v-if="store.detail.blocked_images.length"
+            type="button"
+            class="ghost load-remote"
+            :disabled="!store.isOnline"
+            :title="store.isOnline ? undefined : 'Not available offline'"
+            @click="store.allow({ remoteImages: true })"
+          >
+            Load remote images
+          </button>
+        </p>
+        <iframe
+          v-if="showHtml && store.detail.html"
+          ref="frame"
+          class="body-frame"
+          title="Message body"
+          sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
+          :srcdoc="frameDocument(store.detail.html, remote)"
+          @load="track"
+        />
+        <pre v-else-if="store.detail.text" class="body-text">{{ store.detail.text }}</pre>
+        <p v-else class="hint">This message has no text.</p>
+        <MailLog :events="store.events" :offline="store.eventsOffline" />
+        <div ref="endMarker" class="end-marker" aria-hidden="true"></div>
+      </template>
     </template>
   </article>
 </template>

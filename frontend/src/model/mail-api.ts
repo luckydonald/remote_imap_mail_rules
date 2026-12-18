@@ -194,4 +194,27 @@ export async function listEvents(
   )
 }
 
+/** What the server's log says became of a mail that is not at its place any more. */
+export interface Fate {
+  status: 'moved' | 'gone'
+  accountId: string | null
+  folder: string | null
+  /** The mail's new UID, `null` when the server could not tell. */
+  uid: number | null
+}
+
+/** The `moved` / `gone` answer of a 404 for a mail that left its folder, `null` for any other error. */
+export function fateOf(error: unknown): Fate | null {
+  if (!(error instanceof ApiError) || error.status !== 404) return null
+  const detail = error.detail as Record<string, unknown> | null
+  if (typeof detail !== 'object' || detail === null) return null
+  if (detail.status !== 'moved' && detail.status !== 'gone') return null
+  return {
+    status: detail.status,
+    accountId: typeof detail.account_id === 'string' ? detail.account_id : null,
+    folder: typeof detail.folder === 'string' ? detail.folder : null,
+    uid: typeof detail.uid === 'number' ? detail.uid : null,
+  }
+}
+
 export { ApiError }

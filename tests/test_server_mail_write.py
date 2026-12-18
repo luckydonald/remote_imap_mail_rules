@@ -75,6 +75,16 @@ def test_move_to_another_folder(enabled: TestClient, server: FakeServer) -> None
 # end def
 
 
+def test_moved_mail_opens_as_moved(enabled: TestClient, server: FakeServer) -> None:  # noqa: F811
+    server.capabilities |= {"MOVE", "UIDPLUS"}
+    account = enabled.post("/api/accounts", json=BODY).json()["id"]
+    moved = enabled.post(f"/api/mail/accounts/{account}/messages/3/move", json={"folder": "Sent"}).json()
+    response = enabled.get(f"/api/mail/accounts/{account}/messages/3", params={"folder": "INBOX"})
+    assert response.status_code == 404
+    assert response.json()["detail"] == {"status": "moved", "account_id": account, "folder": "Sent", "uid": moved["uid"]}
+# end def
+
+
 def test_move_is_refused_while_actions_are_off(disabled: TestClient) -> None:
     account = disabled.post("/api/accounts", json=BODY).json()["id"]
     assert disabled.post(f"/api/mail/accounts/{account}/messages/3/move", json={"folder": "Sent"}).status_code == 409

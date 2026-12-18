@@ -327,6 +327,14 @@ button {
     background: color-mix(in srgb, var(--danger) 15%, transparent);
     white-space: pre-wrap;
   }
+
+  &.fate {
+    background: color-mix(in srgb, orange 18%, transparent);
+
+    .open-moved {
+      margin-left: 8px;
+    }
+  }
 }
 
 .problems {

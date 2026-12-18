@@ -1584,3 +1584,7 @@ If I remember right, we log movements of mail, so we can query that database for
 
 ❯ it would be good if we could detect a cross-folder move by another mail client, btw.
 
+❯ Ah that "other client moved between folders" would be a good log entry directly, I mean. Maybe we set a moved_to on the deteleted log event if we later find the mail in some other mailbox? Not entirely sure how a mail is IDed?
+
+❯ Plan accepted, auto mode.
+

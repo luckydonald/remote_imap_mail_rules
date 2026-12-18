@@ -17,11 +17,18 @@ Goal: ask the log what became of the mail, answer with a `moved` or `gone` statu
    - `None`: nothing known.
    A browser move (`post_move`) is logged too, see below, so it is found the same way.
    Moves by another mail client: the watcher only logs `gone` (`message_id` is kept on that row), but the target folder's watcher logs `first_seen` for the same `Message-ID` under a new key.
-   So a `gone` is upgraded lazily to `moved`: if a `first_seen` with the same `message_id` exists under a different key, created at or after the `gone` event (or shortly before, since the two watchers race), the answer is `moved` with that folder and uid.
-   The `gone` row is never rewritten, the log stays a record of what was observed.
-   This only covers folders the watcher watches.
-   For other folders `get_message` falls back to one `ImapClient.find_message_id` search per selectable folder of the account (bounded, only when a `gone` has a `message_id` and no `first_seen` match, and cached in the answer's 404 for that request only).
-   A mail seen in no folder stays `gone`.
+   A mail is identified by its key `(account_id, folder, uidvalidity, uid)`, which changes with every move, so the only link across folders is the `Message-ID` header kept in `message_id`.
+   It is not guaranteed unique (a mail may lack it, senders reuse it, a copy shares it), so a link is only made for a non-empty `message_id` within the same account and a short window (default 1 day) and only when exactly one candidate matches.
+   The `gone` event gets the link written into it: `detail.moved_to = {account_id, folder, uid}` (a `gone` with `moved_to` is a move by another client, one without is deleted or not yet found).
+   The target `first_seen` row also gets `detail.moved_from` with the old key, mirroring `moved_in` of rule moves.
+   Both rows are updated by one helper `link_move(session, gone_event, first_seen_event)` in `db/mail_events.py`, called from the `Watcher` in both orders, since the two folder watchers race:
+   - when it writes a `first_seen` with a `message_id`, look for an unlinked `gone` of the same account and `message_id` in the window;
+   - when it writes a `gone` with a `message_id`, look for an unlinked `first_seen` of the same account and `message_id` under another key in the window.
+   `detail` is a JSON column, so no migration (`flag_modified` on the update).
+   This covers folders the watcher watches.
+   For others, the lazy lookup in `get_message` falls back to `ImapClient.find_message_id` per selectable folder of the account (only for a `gone` with a `message_id` and no `moved_to`), and writes the `moved_to` it finds through the same helper so it is asked only once.
+   `find_fate` then simply reads `moved_to` (rule moves still come from `action` / `moved_in`).
+   The log screen and `MailLog.vue` show "moved to <folder>" for a `gone` with `moved_to`.
 2. `server/api/mail.py`:
    - `get_message` and `get_part`: when `fetch_message` returns `None`, ask `find_fate` and answer `404` with `detail = {"status": "moved", "folder", "uid"}`, or `{"status": "gone"}`, or the plain "No such message." when unknown.
      The `404` stays a 404 so the existing `ApiError` handling and the "never answered from cache on an ApiError" rule keep working.

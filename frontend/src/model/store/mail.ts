@@ -15,17 +15,20 @@ import {
   markSeen,
   purge,
   removeMail,
+  saveDetail,
   wanted,
   type CacheRules,
 } from '../offline/cache'
 import { readAccounts, readFolders, readMail, readPage } from '../offline/reads'
 import { enqueue, flush, loadQueue, queued, queueNotice } from '../offline/queue'
 import {
+  fateOf,
   listEvents,
   moveMessage,
   setFlags,
   type BodyOptions,
   type Detail,
+  type Fate,
   type Folder,
   type MailEvent,
   type Summary,
@@ -102,6 +105,8 @@ export function useMail(prefs: ReturnType<typeof usePrefs>) {
   const eventsOffline = ref(false)
   const { isOnline } = useOnline()
   const error = ref('')
+  /** Set when the open mail left its place (moved or deleted); the view stays open with a banner until another mail is opened or it is closed. */
+  const fate = ref<Fate | null>(null)
   const loading = ref(false)
   /** The toolbar action (mark read / unread, move) that waits for the server, `null` when none does. */
   const mailActionBusy = ref<'seen' | 'move' | null>(null)
@@ -120,6 +125,10 @@ export function useMail(prefs: ReturnType<typeof usePrefs>) {
   let detailTicket = 0
   let eventsTicket = 0
   let cacheTicket = 0
+
+  watch(selectedUid, (uid) => {
+    if (uid === null) fate.value = null
+  })
 
   const hasMore = computed(() => nextBefore.value !== null)
   /** The open mail with its place, for filling conditions; `null` offline or while no mail is open. */
@@ -502,6 +511,7 @@ export function useMail(prefs: ReturnType<typeof usePrefs>) {
     detail.value = null
     events.value = []
     error.value = ''
+    fate.value = null
     pane.value = 'message'
     bodyOptions.value = {
       remoteImages: prefs.remoteImages.value === 'allow',
@@ -529,10 +539,46 @@ export function useMail(prefs: ReturnType<typeof usePrefs>) {
       const found = await readMail(id, name, uid, bodyOptions.value, cacheRules())
       if (ticket === detailTicket) detail.value = found
     } catch (caught) {
-      if (ticket === detailTicket) fail('Could not load the message', caught)
+      const left = fateOf(caught)
+      if (ticket !== detailTicket) return
+      if (left) await applyFate(id, name, uid, left)
+      else fail('Could not load the message', caught)
     } finally {
       await refreshCached()
     }
+  }
+
+  /** The server says the mail moved or is gone: shows what is cached with a banner, and takes the mail out of the cache and the list. */
+  async function applyFate(id: string, name: string, uid: number, left: Fate): Promise<void> {
+    fate.value = left
+    const shown = detail.value ?? (await loadDetail(id, name, uid))
+    if (shown && detail.value === null) detail.value = shown
+    if (
+      left.status === 'moved' &&
+      shown &&
+      left.folder !== null &&
+      left.uid !== null &&
+      (left.accountId ?? id) === id
+    ) {
+      await saveDetail(id, left.folder, { ...shown, uid: left.uid }, cacheRules(), false)
+    }
+    await removeMail(id, name, uid)
+    const row = messages.value.find((item) => item.uid === uid)
+    if (row) {
+      messages.value = messages.value.filter((item) => item.uid !== uid)
+      total.value = Math.max(0, total.value - 1)
+      const source = folders.value.find((item) => item.name === name)
+      if (source && source.messages !== null) source.messages -= 1
+      if (!row.seen) countUnseen(name, -1)
+    }
+  }
+
+  /** Opens the mail at its new place, from the banner of a moved mail. */
+  async function openMoved(): Promise<void> {
+    const left = fate.value
+    if (!left || left.status !== 'moved' || left.folder === null) return
+    if (left.accountId !== null && left.accountId !== accountId.value) return
+    await selectFolder(left.folder, left.uid)
   }
 
   /** Loads the open mail again with more allowed, e.g. its remote images; the old body stays until the new one is in. */
@@ -715,6 +761,8 @@ export function useMail(prefs: ReturnType<typeof usePrefs>) {
     total,
     hasMore,
     detail,
+    fate,
+    openMoved,
     events,
     selectedUid,
     error,

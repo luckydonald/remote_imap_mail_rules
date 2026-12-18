@@ -1,8 +1,9 @@
 """Repository of the action log per mail."""
 
 from collections.abc import Sequence
-from datetime import UTC, datetime
-from typing import Any
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
+from typing import Any, Literal
 from uuid import UUID
 
 from sqlalchemy import Select, String, cast, delete, func, or_, select
@@ -197,4 +198,104 @@ async def count_by_kind(session: AsyncSession) -> dict[str, int]:
     """How many entries each kind has; kinds without entries are left out."""
     rows = await session.execute(select(MailEvent.kind, func.count()).group_by(MailEvent.kind))
     return {kind: count for kind, count in rows.all()}
+# end def
+
+
+LINK_WINDOW = timedelta(days=1)
+"""How far apart the `gone` of a mail and its `first_seen` in the target folder may be to count as one move."""
+
+
+def is_gone(event: MailEvent) -> bool:
+    return event.kind == EventKind.user_action.value and event.detail.get("type") == "gone"
+# end def
+
+
+def key_of(event: MailEvent) -> dict[str, Any]:
+    return {"account_id": str(event.account_id), "folder": event.folder, "uid": event.uid}
+# end def
+
+
+async def link_move(session: AsyncSession, gone: MailEvent, seen: MailEvent) -> None:
+    """Records that the mail of the `gone` entry is the one of the `first_seen` entry: `moved_to` on the first, `moved_from` on the second."""
+    gone.detail = {**gone.detail, "moved_to": key_of(seen)}
+    seen.detail = {**seen.detail, "moved_from": key_of(gone)}
+    await session.flush()
+# end def
+
+
+async def link_after(session: AsyncSession, event: MailEvent, window: timedelta = LINK_WINDOW) -> bool:
+    """Called after a `gone` or a `first_seen` entry with a `message_id` was written: pairs it with the other half, if exactly one exists.
+
+    A mail has a new key after every move, so only the `Message-ID` ties them together. It is not unique (copies, resends, missing), so nothing is
+    linked unless the account and the id match, the window holds, and the other half is unambiguous. Both folder watchers race, so either order works.
+    """
+    if not event.message_id:
+        return False
+    # end if
+    gone_side = is_gone(event)
+    if not gone_side and event.kind != EventKind.first_seen.value:
+        return False
+    # end if
+    query = select(MailEvent).where(
+        MailEvent.account_id == event.account_id,
+        MailEvent.message_id == event.message_id,
+        MailEvent.id != event.id,
+        MailEvent.created_at >= datetime.now(UTC) - window,
+        MailEvent.kind == (EventKind.first_seen if gone_side else EventKind.user_action).value,
+    )
+    candidates = [
+        other
+        for other in (await session.scalars(query)).all()
+        if (other.folder, other.uid) != (event.folder, event.uid)
+        and ("moved_from" not in other.detail if gone_side else is_gone(other) and "moved_to" not in other.detail)
+    ]
+    if len(candidates) != 1:
+        return False
+    # end if
+    if gone_side:
+        await link_move(session, event, candidates[0])
+    else:
+        await link_move(session, candidates[0], event)
+    # end if
+    return True
+# end def
+
+
+@dataclass(frozen=True)
+class Fate:
+    """What became of a mail that is no longer at its key; `uid` is `None` when the new one is not known (no `UIDPLUS`)."""
+
+    status: Literal["moved", "gone"]
+    account_id: UUID | None = None
+    folder: str | None = None
+    uid: int | None = None
+# end class
+
+
+async def find_fate(session: AsyncSession, account_id: UUID, folder: str, uid: int) -> Fate | None:
+    """Asks the log: a rule moved it (`move` action, new key from `moved_in`), another client moved it (`moved_to` on `gone`), or it is gone."""
+    events = await list_events(session, account_id, folder, uid)
+    for event in reversed(events):
+        if event.kind == EventKind.action.value and event.detail.get("type") == "move" and event.detail.get("status") == "done":
+            target = str(event.detail.get("account_id") or account_id)
+            found: Fate | None = None
+            if event.message_id:
+                for entry in await list_events_by_message_id(session, event.message_id, EventKind.action):
+                    origin = entry.detail.get("from") if entry.detail.get("type") == "moved_in" else None
+                    if origin and origin == {"account_id": str(account_id), "folder": folder, "uid": uid}:
+                        found = Fate("moved", entry.account_id, entry.folder, entry.uid)
+                    # end if
+                # end for
+            # end if
+            return found or Fate("moved", UUID(target), event.detail.get("folder"), None)
+        # end if
+        if is_gone(event):
+            moved_to = event.detail.get("moved_to")
+            if moved_to:
+                return Fate("moved", UUID(moved_to["account_id"]), moved_to["folder"], moved_to["uid"])
+            # end if
+            return Fate("gone")
+        # end if
+    # end for
+    return None
 # end def

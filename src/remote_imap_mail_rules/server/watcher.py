@@ -487,14 +487,19 @@ class Watcher:
             await self.add(session, change.mail, EventKind.user_action, detail=detail)
             return
         # end if
-        await mail_events.record_event(
+        known = await mail_events.list_events(session, change.account_id, change.folder, change.uid)
+        if any(mail_events.is_gone(event) for event in known):
+            return  # the mail browser's move route wrote it already
+        # end if
+        event = await mail_events.record_event(
             session, change.account_id, change.folder, change.uid, EventKind.user_action,
             uidvalidity=change.uidvalidity, message_id=change.message_id, detail={"type": "gone"},
         )
+        await mail_events.link_after(session, event)  # a move by another client, if its target folder logged the mail already
     # end def
 
     async def add(self, session: AsyncSession, mail: Mail, kind: EventKind, *, rule_name: str | None = None, detail: dict[str, Any] | None = None) -> None:
-        await mail_events.record_event(
+        event = await mail_events.record_event(
             session,
             mail.account_id,
             mail.folder,
@@ -505,5 +510,8 @@ class Watcher:
             rule_name=rule_name,
             detail=detail,
         )
+        if kind is EventKind.first_seen:
+            await mail_events.link_after(session, event)  # the target of a move by another client, if its source folder logged `gone` already
+        # end if
     # end def
 # end class

@@ -101,8 +101,11 @@ function names(value: unknown): string[] {
 
 /** A `user_action` entry, e.g. `You marked it read`; changes the server saw that no rule made. */
 export function describeUserAction(detail: Record<string, unknown>): string {
-  if (detail.type === 'gone')
+  if (detail.type === 'gone') {
+    const to = detail.moved_to as { folder?: string } | undefined
+    if (to?.folder) return `Moved to ${to.folder} (by you or another client)`
     return 'It left the folder (moved or deleted by you or another client)'
+  }
   if (detail.type !== 'flags') return 'Changed by you'
   const parts = [
     ...names(detail.added).map((flag) => FLAG_ADDED[flag] ?? `added the keyword ${flag}`),
@@ -116,8 +119,10 @@ export function eventLabel(event: MailEvent): string {
   const rule = event.rule_name ?? '(unnamed rule)'
   const how = typeof event.detail.match_kind === 'string' ? ` (${event.detail.match_kind})` : ''
   switch (event.kind) {
-    case 'first_seen':
-      return 'First seen'
+    case 'first_seen': {
+      const from = event.detail.moved_from as { folder?: string } | undefined
+      return from?.folder ? `First seen, moved here from ${from.folder}` : 'First seen'
+    }
     case 'rule_match':
       return `Matched the rule "${rule}"${how}`
     case 'action':
