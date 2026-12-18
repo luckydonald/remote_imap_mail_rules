@@ -16,6 +16,12 @@ Goal: ask the log what became of the mail, answer with a `moved` or `gone` statu
    - `gone`: a `user_action` event of type `gone`;
    - `None`: nothing known.
    A browser move (`post_move`) is logged too, see below, so it is found the same way.
+   Moves by another mail client: the watcher only logs `gone` (`message_id` is kept on that row), but the target folder's watcher logs `first_seen` for the same `Message-ID` under a new key.
+   So a `gone` is upgraded lazily to `moved`: if a `first_seen` with the same `message_id` exists under a different key, created at or after the `gone` event (or shortly before, since the two watchers race), the answer is `moved` with that folder and uid.
+   The `gone` row is never rewritten, the log stays a record of what was observed.
+   This only covers folders the watcher watches.
+   For other folders `get_message` falls back to one `ImapClient.find_message_id` search per selectable folder of the account (bounded, only when a `gone` has a `message_id` and no `first_seen` match, and cached in the answer's 404 for that request only).
+   A mail seen in no folder stays `gone`.
 2. `server/api/mail.py`:
    - `get_message` and `get_part`: when `fetch_message` returns `None`, ask `find_fate` and answer `404` with `detail = {"status": "moved", "folder", "uid"}`, or `{"status": "gone"}`, or the plain "No such message." when unknown.
      The `404` stays a 404 so the existing `ApiError` handling and the "never answered from cache on an ApiError" rule keep working.
@@ -24,7 +30,7 @@ Goal: ask the log what became of the mail, answer with a `moved` or `gone` statu
      Catch `ImapError` around `fetch_message` in `get_message` / `get_part` and treat it as "not found" only when a `SEARCH UID` / the uid list says the uid is absent, so a real server failure stays a 502.
    - `post_move`: record a `user_action` event `{type: "move", folder, uid}` under the source key with the new uid from `MoveOut`, so a browser move is a `moved` and not a `gone`.
      Check `OwnChanges` so the watcher does not write a second `gone` for it.
-3. Tests in `tests/` next to the mail API tests (`FakeServer`): moved by a rule, moved in the browser, deleted (`gone`), unknown uid (plain 404), and an expunged uid answered with `NO` (no 502).
+3. Tests in `tests/` next to the mail API tests (`FakeServer`): moved by a rule, moved in the browser, deleted (`gone`), moved by another client (`gone` plus a `first_seen` of the same `Message-ID` in another folder, and the IMAP search fallback), unknown uid (plain 404), and an expunged uid answered with `NO` (no 502).
 
 ## Frontend
 
