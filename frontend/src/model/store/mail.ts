@@ -108,6 +108,8 @@ export function useMail(prefs: ReturnType<typeof usePrefs>) {
   /** Set when the open mail left its place (moved or deleted); the view stays open with a banner until another mail is opened or it is closed. */
   const fate = ref<Fate | null>(null)
   const loading = ref(false)
+  /** True while `reloadMessages` runs (`loading` is set too), so the list shows its spinner on top. */
+  const reloading = ref(false)
   /** The toolbar action (mark read / unread, move) that waits for the server, `null` when none does. */
   const mailActionBusy = ref<'seen' | 'move' | null>(null)
   // True from the start until the accounts and the folders of the first account are in.
@@ -487,6 +489,7 @@ export function useMail(prefs: ReturnType<typeof usePrefs>) {
     if (id === null || name === null || loading.value) return
     const ticket = ++listTicket
     loading.value = true
+    reloading.value = true
     try {
       const page = await readPage(id, name, null)
       if (ticket !== listTicket) return
@@ -497,6 +500,7 @@ export function useMail(prefs: ReturnType<typeof usePrefs>) {
       if (ticket === listTicket) fail('Could not reload the messages', caught)
     } finally {
       if (ticket === listTicket) loading.value = false
+      reloading.value = false
       await refreshCached()
     }
   }
@@ -767,6 +771,7 @@ export function useMail(prefs: ReturnType<typeof usePrefs>) {
     selectedUid,
     error,
     loading,
+    reloading,
     foldersLoading,
     pane,
     panelOpen,

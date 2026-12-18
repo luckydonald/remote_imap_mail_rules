@@ -23,6 +23,7 @@ const store = useStore()
         ↻
       </button>
     </header>
+    <MailSpinner v-if="store.reloading" label="Reloading…" />
     <ul>
       <li v-for="mail in store.messages" :key="mail.uid">
         <button
@@ -54,8 +55,8 @@ const store = useStore()
     <p v-if="!store.loading && store.messages.length === 0 && !store.error" class="hint">
       No messages.
     </p>
-    <MailSpinner v-if="store.loading" />
-    <button v-else-if="store.hasMore" type="button" class="ghost more" @click="store.loadMore()">
+    <MailSpinner v-if="store.loading && !store.reloading" />
+    <button v-else-if="store.hasMore && !store.loading" type="button" class="ghost more" @click="store.loadMore()">
       Load older messages
     </button>
   </section>

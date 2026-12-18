@@ -1590,3 +1590,5 @@ If I remember right, we log movements of mail, so we can query that database for
 
 ❯ Do the `yarn format` as separate commit.
 
+❯ When hitting refresh in the email list of a folder, have a loading spinner up top. Keep the bottom one for the pagination loading.
+
