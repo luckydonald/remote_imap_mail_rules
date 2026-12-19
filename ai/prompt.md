@@ -1625,3 +1625,35 @@ If I remember right, we log movements of mail, so we can query that database for
 
 ❯ Plan accepted.
 
+❯ New feature: A rule check. I want to select a mail and a rule and see if the rule conditions match, and the action would be taken. I want to see exactly why it isn't matching or is matching, so drilling down for the full and/or/not tree. This is both accessable from a rule and from a mail under the rules menu to make that easy.
+
+❯ Question answered.
+> <details><summary>
+>
+>> 1. When you start the rule check from a mail (Rule ▾), what should you see first?
+>> 2. Where should the result (the and/or/not tree with each condition's outcome) be shown?
+>
+> (click to expand)
+>
+> </summary>
+>
+>> **From a mail** (1/2) <kbd>Single Select</kbd><br>
+>> When you start the rule check from a mail (Rule ▾), what should you see first?
+> - [x] 1\. All rules with verdict (Recommended)
+>   - _A list of every rule marked matches / does not match / shadowed by an earlier rule. Click one to drill into its condition tree._
+> - [ ] 2\. Pick one rule
+>   - _A plain list of rule names as in 'Add to existing rule'. Only the picked rule's result is shown._
+> - [ ] 3\. _Type something._
+>
+>> **Display** (2/2) <kbd>Single Select</kbd><br>
+>> Where should the result (the and/or/not tree with each condition's outcome) be shown?
+> - [ ] 1\. Dialog (Recommended)
+>   - _One large dialog, full screen on a phone, used from both the rule editor and the mail._
+> - [ ] 2\. Inside the rule editor
+>   - _The condition boxes in the editor get ✓ / ✗ marks. Starting from a mail jumps to the rule. More work in the editor components, and templates show less detail._
+> - [x] 3\. _Type something:_
+>   - > Oh, I think both would be nice. After all we can already select a mail for the rules editor to have autofill. Makes sense to kinda calculate if it would match on the fly, too. But a detailed dialog also makes sense, for the detail?
+>
+> </details>
+>
+
