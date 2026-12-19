@@ -1592,3 +1592,11 @@ If I remember right, we log movements of mail, so we can query that database for
 
 ❯ When hitting refresh in the email list of a folder, have a loading spinner up top. Keep the bottom one for the pagination loading.
 
+❯ On 502 errors for the mail list, decrease pagination size. Keep that size in local data with the cached stuff, too.
+
+❯ And add a setting to reset it (dropdown)
+
+❯ Ah no, the page size is a drop-down setting, so you could also set it to an specific value beforehand. Do like useful values there.
+
+❯ Per folder is still useful
+

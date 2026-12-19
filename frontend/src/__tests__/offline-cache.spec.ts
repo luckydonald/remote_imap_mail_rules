@@ -2,13 +2,17 @@ import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Detail, Folder, Page, Summary } from '@/model/mail-api'
 import * as mailApi from '@/model/mail-api'
-import { readMail } from '@/model/offline/reads'
+import { ApiError } from '@/model/http'
+import { readMail, readPage } from '@/model/offline/reads'
 import {
   cachedUids,
   loadDetail,
   loadedFor,
   loadFolders,
   loadPage,
+  loadPageSize,
+  reducedPageSizes,
+  resetPageSizes,
   markSeen,
   purge,
   rememberLoaded,
@@ -305,5 +309,26 @@ describe('allowed variant in the cache', () => {
     await saveDetail('a', 'INBOX', { ...detail(1), styles_allowed: true } as Detail, RULES, true)
     await saveDetail('a', 'INBOX', { ...detail(1), styles_allowed: false } as Detail, RULES, true)
     expect((await loadDetail('a', 'INBOX', 1))?.styles_allowed).toBe(true)
+  })
+})
+
+describe('page size after 502', () => {
+  beforeEach(async () => {
+    await clearAll()
+    vi.restoreAllMocks()
+  })
+
+  it('halves on 502, remembers it, and can be reset', async () => {
+    const page: Page = { messages: [], total: 0, next_before_uid: null, uidvalidity: 1 }
+    const list = vi
+      .spyOn(mailApi, 'listMessages')
+      .mockRejectedValueOnce(new ApiError(['bad gateway'], 502))
+      .mockResolvedValue(page)
+    await readPage('a', 'INBOX', null)
+    expect(list.mock.calls.map((call) => call[3])).toEqual([50, 25])
+    expect(await loadPageSize('a', 'INBOX')).toBe(25)
+    expect(await reducedPageSizes()).toHaveLength(1)
+    await resetPageSizes()
+    expect(await loadPageSize('a', 'INBOX')).toBe(50)
   })
 })

@@ -1,6 +1,7 @@
 /** View settings of this browser: how mails are shown and whether the rule editor uses the real clipboard. Kept in localStorage, nothing here is sent to the server. Part of the central store (`index.ts`). */
 
 import { ref, watch } from 'vue'
+import { PAGE_SIZE, PAGE_SIZES } from '../offline/cache'
 import { fetchSettings, saveSettings, type AutoRead, type UserSettings } from '../settings-api'
 
 export type { AutoRead }
@@ -25,6 +26,7 @@ interface Saved {
   cacheInboxCount: number
   cacheMaxAgeDays: number
   autoRead: AutoRead
+  pageSize: number
 }
 
 function parseAutoRead(value: unknown): AutoRead {
@@ -70,8 +72,14 @@ export function usePrefs() {
   /** When the mail view marks a mail read by itself (an admin setting on the server, like the cache rules below). */
   const autoRead = ref<AutoRead>(parseAutoRead(saved.autoRead))
 
+  /** Mails asked for per page of the mail list; a 502 answer lowers it for that folder only (see `offline/reads.ts`). */
+  const pageSize = ref(
+    PAGE_SIZES.includes(saved.pageSize as number) ? (saved.pageSize as number) : PAGE_SIZE,
+  )
+
   watch(
     [
+      pageSize,
       bodyMode,
       remoteImages,
       mailStyles,
@@ -98,6 +106,7 @@ export function usePrefs() {
           cacheInboxCount: cacheInboxCount.value,
           cacheMaxAgeDays: cacheMaxAgeDays.value,
           autoRead: autoRead.value,
+          pageSize: pageSize.value,
         }
         localStorage.setItem(STORAGE_KEY, JSON.stringify(value))
       } catch {
@@ -166,6 +175,7 @@ export function usePrefs() {
 
   return {
     loadServerSettings,
+    pageSize,
     bodyMode,
     remoteImages,
     mailStyles,

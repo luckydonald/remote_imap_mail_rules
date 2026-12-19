@@ -1,11 +1,36 @@
 <script setup lang="ts">
 /** How this browser shows mails (kept in localStorage) and the admin's settings kept on the server: automatic read and the offline cache. */
+import { onMounted, ref } from 'vue'
+import {
+  PAGE_SIZES,
+  reducedPageSizes,
+  resetPageSizes,
+  type ReducedPageSize,
+} from '@/model/offline/cache'
 import { useStore } from '@/model/store'
 import McpTokens from './McpTokens.vue'
 import OnlineOnly from './OnlineOnly.vue'
 import SegmentedToggle from './SegmentedToggle.vue'
 
 const store = useStore()
+const reduced = ref<ReducedPageSize[]>([])
+const resetTarget = ref('')
+
+async function loadReduced(): Promise<void> {
+  reduced.value = await reducedPageSizes()
+  resetTarget.value = ''
+}
+
+async function resetSizes(): Promise<void> {
+  await resetPageSizes(resetTarget.value || undefined)
+  await loadReduced()
+}
+
+function accountName(id: string): string {
+  return store.accounts.find((a) => a.id === id)?.name ?? id
+}
+
+onMounted(loadReduced)
 </script>
 
 <template>
@@ -115,6 +140,29 @@ const store = useStore()
         </p>
       </section>
     </OnlineOnly>
+    <section>
+      <h3>Mail list page size</h3>
+      <label class="check">
+        Mails per page
+        <select v-model.number="store.pageSize" aria-label="Mails per page of the mail list">
+          <option v-for="size in PAGE_SIZES" :key="size" :value="size">{{ size }}</option>
+        </select>
+      </label>
+      <p class="hint">
+        Smaller pages load faster on a slow server. After a 502 answer a folder asks for smaller
+        pages by itself, down to 5. A folder can also get its own size in the header of its mail
+        list.
+      </p>
+      <label v-if="reduced.length" class="check">
+        <select v-model="resetTarget" aria-label="Folders to reset the page size of">
+          <option value="">All folders</option>
+          <option v-for="item in reduced" :key="item.key" :value="item.key">
+            {{ accountName(item.accountId) }} / {{ item.folder }} ({{ item.size }})
+          </option>
+        </select>
+        <button type="button" @click="resetSizes">Reset page size</button>
+      </label>
+    </section>
     <h2>Rule editor</h2>
     <section>
       <h3>Copy cut blocks to the clipboard</h3>

@@ -19,6 +19,7 @@ import {
   wanted,
   type CacheRules,
 } from '../offline/cache'
+import { clearPageSize, folderPageSize, savePageSize } from '../offline/cache'
 import { readAccounts, readFolders, readMail, readPage } from '../offline/reads'
 import { enqueue, flush, loadQueue, queued, queueNotice } from '../offline/queue'
 import {
@@ -356,7 +357,7 @@ export function useMail(prefs: ReturnType<typeof usePrefs>) {
           let before: number | null = null
           let have = 0
           while (isOnline.value && have < rules.cacheInboxCount) {
-            const page = await readPage(account.id, 'INBOX', before)
+            const page = await readPage(account.id, 'INBOX', before, prefs.pageSize.value)
             have += page.messages.length
             before = page.next_before_uid
             if (before === null) break
@@ -454,7 +455,7 @@ export function useMail(prefs: ReturnType<typeof usePrefs>) {
           shownCached = true
         }
       }
-      const page = await readPage(id, name, before)
+      const page = await readPage(id, name, before, prefs.pageSize.value)
       if (ticket !== listTicket) return
       messages.value = shownCached ? page.messages : [...messages.value, ...page.messages]
       total.value = page.total
@@ -482,6 +483,24 @@ export function useMail(prefs: ReturnType<typeof usePrefs>) {
     }
   }
 
+  /** The open folder's own page size (chosen, or shrunk by a 502), `null` when it follows the setting. */
+  const ownPageSize = ref<number | null>(null)
+  async function refreshPageSize(): Promise<void> {
+    const id = accountId.value
+    const name = folder.value
+    ownPageSize.value = id !== null && name !== null ? await folderPageSize(id, name) : null
+  }
+  /** Sets the open folder's page size (`null` follows the setting again) and reloads its list. */
+  async function setPageSize(size: number | null): Promise<void> {
+    const id = accountId.value
+    const name = folder.value
+    if (id === null || name === null) return
+    if (size === null) await clearPageSize(id, name)
+    else await savePageSize(id, name, size)
+    await reloadMessages()
+    await refreshPageSize()
+  }
+
   /** Fetches the first page of the folder again and swaps it in; the list stays and the open mail stays open. */
   async function reloadMessages(): Promise<void> {
     const id = accountId.value
@@ -491,7 +510,7 @@ export function useMail(prefs: ReturnType<typeof usePrefs>) {
     loading.value = true
     reloading.value = true
     try {
-      const page = await readPage(id, name, null)
+      const page = await readPage(id, name, null, prefs.pageSize.value)
       if (ticket !== listTicket) return
       messages.value = page.messages
       total.value = page.total
@@ -787,6 +806,9 @@ export function useMail(prefs: ReturnType<typeof usePrefs>) {
     loadMore,
     reloadFolders,
     reloadMessages,
+    ownPageSize,
+    refreshPageSize,
+    setPageSize,
     openMessage,
     allow,
     bodyOptions,

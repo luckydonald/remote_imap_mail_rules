@@ -20,6 +20,10 @@ export interface CacheRules {
 }
 
 export const PAGE_SIZE = 50
+/** The page sizes the settings offer. */
+export const PAGE_SIZES = [10, 20, 25, 50, 100, 200]
+/** The smallest page a 502 shrinks the page size to. */
+export const MIN_PAGE_SIZE = 5
 export const DAY_MS = 24 * 3600 * 1000
 
 interface FoldersRecord {
@@ -82,6 +86,62 @@ export async function saveAccounts(accounts: Account[]): Promise<void> {
 
 export async function loadAccounts(): Promise<Account[] | null> {
   return (await dbGet<{ accounts: Account[] }>('folders', 'accounts'))?.accounts ?? null
+}
+
+const pageSizeKey = (accountId: string, folder: string): string =>
+  `pagesize|${listKey(accountId, folder)}`
+
+/** The page size chosen or shrunk (by a 502) for one folder, or `null` when it follows the setting. Kept next to the folder trees. */
+export async function folderPageSize(accountId: string, folder: string): Promise<number | null> {
+  const record = await dbGet<{ size: number }>('folders', pageSizeKey(accountId, folder))
+  return record && record.size >= MIN_PAGE_SIZE ? record.size : null
+}
+
+/** The page size to ask for: the folder's own, else the setting (`fallback`). */
+export async function loadPageSize(
+  accountId: string,
+  folder: string,
+  fallback = PAGE_SIZE,
+): Promise<number> {
+  return (await folderPageSize(accountId, folder)) ?? fallback
+}
+
+export async function savePageSize(accountId: string, folder: string, size: number): Promise<void> {
+  await dbPut('folders', { key: pageSizeKey(accountId, folder), accountId, folder, size })
+}
+
+export interface ReducedPageSize {
+  key: string
+  accountId: string
+  folder: string
+  size: number
+}
+
+/** The folders whose page size a 502 shrank. */
+export async function reducedPageSizes(): Promise<ReducedPageSize[]> {
+  const found = await dbAll<{ key: string; size?: number; accountId?: string; folder?: string }>(
+    'folders',
+  )
+  return found
+    .filter((r) => r.key.startsWith('pagesize|') && r.size !== undefined)
+    .map((r) => ({
+      key: r.key,
+      accountId: r.accountId ?? '',
+      folder: r.folder ?? '',
+      size: r.size!,
+    }))
+}
+
+/** Forgets the own page size of one folder, so it follows the setting again. */
+export async function clearPageSize(accountId: string, folder: string): Promise<void> {
+  await dbDelete('folders', pageSizeKey(accountId, folder))
+}
+
+/** Forgets the own page size of one folder (its `key`), or of all folders. */
+export async function resetPageSizes(key?: string): Promise<void> {
+  for (const reduced of await reducedPageSizes()) {
+    if (key === undefined || reduced.key === key) await dbDelete('folders', reduced.key)
+  }
 }
 
 export async function saveFolders(accountId: string, folders: Folder[]): Promise<void> {
@@ -148,12 +208,14 @@ export async function loadPage(
   accountId: string,
   folder: string,
   before: number | null,
+  limit = PAGE_SIZE,
 ): Promise<Page | null> {
   const record = await dbGet<ListRecord>('lists', listKey(accountId, folder))
   if (!record) return null
   const older = record.messages.filter((item) => before === null || item.uid < before)
-  const messages = older.slice(0, PAGE_SIZE)
-  const more = older.length > PAGE_SIZE
+  const size = await loadPageSize(accountId, folder, limit)
+  const messages = older.slice(0, size)
+  const more = older.length > size
   const last = messages[messages.length - 1]
   return {
     messages,

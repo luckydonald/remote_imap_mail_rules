@@ -12,6 +12,7 @@ import {
   type Folder,
   type Page,
 } from '../mail-api'
+import { ApiError } from '../http'
 import { listAccounts, type Account } from '../accounts-api'
 import { isNetworkError, setOnline } from '../online'
 import {
@@ -19,6 +20,10 @@ import {
   loadDetail,
   loadFolders,
   loadPage,
+  loadPageSize,
+  MIN_PAGE_SIZE,
+  PAGE_SIZE,
+  savePageSize,
   loadedFor,
   rememberLoaded,
   saveAccounts,
@@ -59,20 +64,41 @@ export async function readFolders(accountId: string): Promise<Folder[]> {
   }
 }
 
+/** Asks for a page; on a 502 the page size is halved (down to `MIN_PAGE_SIZE`) and remembered for the folder. */
+async function listPageShrinking(
+  accountId: string,
+  folder: string,
+  before: number | null,
+  limit: number,
+): Promise<Page> {
+  let size = await loadPageSize(accountId, folder, limit)
+  for (;;) {
+    try {
+      return await listMessages(accountId, folder, before, size)
+    } catch (caught) {
+      if (!(caught instanceof ApiError) || caught.status !== 502 || size <= MIN_PAGE_SIZE)
+        throw caught
+      size = Math.max(MIN_PAGE_SIZE, Math.floor(size / 2))
+      await savePageSize(accountId, folder, size)
+    }
+  }
+}
+
 export async function readPage(
   accountId: string,
   folder: string,
   before: number | null,
+  limit = PAGE_SIZE,
 ): Promise<Page> {
   try {
-    const page = await listMessages(accountId, folder, before)
+    const page = await listPageShrinking(accountId, folder, before, limit)
     setOnline(true)
     await savePage(accountId, folder, before, page)
     return page
   } catch (caught) {
     if (!isNetworkError(caught)) throw caught
     setOnline(false)
-    const cached = await loadPage(accountId, folder, before)
+    const cached = await loadPage(accountId, folder, before, limit)
     if (cached) return cached
     throw caught
   }
