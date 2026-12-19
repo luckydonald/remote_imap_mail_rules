@@ -1,0 +1,17 @@
+2026-Dec-19 23:30:58
+#25 30.67 src/__tests__/rule-check-matrix.spec.ts(2,20): error TS2307: Cannot find module '../../../tests/fixtures/rule_check_matrix.json' or its corresponding type declarations.
+2026-Dec-19 23:30:58
+#25 30.67 src/__tests__/rule-check-matrix.spec.ts(8,34): error TS2345: Argument of type '(item: any) => void' is not assignable to parameter of type '(...args: any[] | [any]) => Awaitable<void>'.
+2026-Dec-19 23:30:58
+#25 30.67   Types of parameters 'item' and 'args' are incompatible.
+2026-Dec-19 23:30:58
+#25 30.67     Type 'any[] | [any]' is not assignable to type '[item: any]'.
+2026-Dec-19 23:30:58
+#25 30.67       Type 'any[]' is not assignable to type '[item: any]'.
+2026-Dec-19 23:30:58
+#25 30.67         Target requires 1 element(s) but source may have fewer.
+2026-Dec-19 23:30:58
+#25 30.67 src/__tests__/rule-check-matrix.spec.ts(10,24): error TS7006: Parameter 'entry' implicitly has an 'any' type.
+2026-Dec-19 23:30:58
+#25 30.81 ERROR: "type-check" exited with 2.
+

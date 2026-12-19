@@ -1682,3 +1682,8 @@ If I remember right, we log movements of mail, so we can query that database for
 
 ❯ Plan accepted.
 
+❯ Conversation compacted <kbd>manual</kbd>:
+> - [Result (`10215` chars, `9.99 KB`)](output/compact/003.946dd21b-69ba-41d5-88d8-149639e8f3f4/result.md)
+
+❯ Fix [@`ai/errors/5.txt`](./errors/5.txt)
+
