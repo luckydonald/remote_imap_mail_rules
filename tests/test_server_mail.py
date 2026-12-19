@@ -1,8 +1,11 @@
 """The mail browser API against the fake IMAP server."""
 
+import asyncio
 import base64
 from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
@@ -13,6 +16,7 @@ from remote_imap_mail_rules.config import ImapSettings
 from remote_imap_mail_rules.imap.connection import ImapConnection
 from remote_imap_mail_rules.server.app import create_app
 from remote_imap_mail_rules.server.auth import SESSION_COOKIE, make_session_token
+from remote_imap_mail_rules.server.imap_session import MAX_CONNECTIONS
 from remote_imap_mail_rules.server.settings import ServerSettings
 from tests.fake_imap import FakeServer
 from tests.test_server_accounts import BODY, KEY
@@ -177,7 +181,8 @@ def test_rejected_login_is_a_424_and_noted_on_the_account(client: TestClient, se
     for count in (1, 2):
         response = client.get(f"/api/mail/accounts/{account_id}/folders")
         assert response.status_code == 424
-        assert "authentication failed" in response.json()["detail"]
+        detail = response.json()["detail"]
+        assert (detail["code"], detail["server"]) == ("imap_login", "authentication failed")
         account = client.get(f"/api/accounts/{account_id}").json()
         assert (account["needs_check"], account["auth_fail_count"], account["auth_last_error"]) == (True, count, "authentication failed")
     # end for
@@ -231,4 +236,52 @@ def test_uidvalidity_is_in_folders_pages_and_details(client: TestClient, server:
     assert page["uidvalidity"] == expected and page["messages"][0]["uidvalidity"] == expected
     detail = client.get(f"/api/mail/accounts/{account_id}/messages/6", params={"folder": "INBOX"}).json()
     assert detail["uidvalidity"] == expected
+# end def
+
+
+def test_connection_limit_is_a_429_with_the_reason(client: TestClient, server: FakeServer, account_id: str) -> None:
+    server.login_answer = Response("NO", [b"[LIMIT] Maximum number of connections from user+IP exceeded"])
+    response = client.get(f"/api/mail/accounts/{account_id}/folders")
+    assert response.status_code == 429
+    assert response.json()["detail"] == {
+        "code": "imap_limit",
+        "message": "The mail server refused the login, it has too many connections open.",
+        "server": "[LIMIT] Maximum number of connections from user+IP exceeded",
+    }
+    assert client.get(f"/api/accounts/{account_id}").json()["auth_fail_count"] == 0
+# end def
+
+
+def test_requests_share_a_few_connections(client: TestClient, server: FakeServer, account_id: str) -> None:
+    app: Any = client.app
+    open_now: list[int] = [0]
+    most: list[int] = [0]
+    real = server.connect
+
+    def counting(imap_settings: ImapSettings) -> ImapConnection:
+        connection = real(imap_settings)
+        login, logout = connection.login, connection.logout
+
+        async def slow_login(user: str, password: str) -> Response:
+            open_now[0] += 1
+            most[0] = max(most[0], open_now[0])
+            await asyncio.sleep(0.02)
+            return await login(user, password)
+        # end def
+
+        async def counted_logout() -> Response:
+            open_now[0] -= 1
+            return await logout()
+        # end def
+
+        connection.login, connection.logout = slow_login, counted_logout  # type: ignore[method-assign]
+        return connection
+    # end def
+
+    app.state.imap_factory = counting
+    with ThreadPoolExecutor(8) as pool:
+        statuses = list(pool.map(lambda _: client.get(f"/api/mail/accounts/{account_id}/folders").status_code, range(8)))
+    # end with
+    assert statuses == [200] * 8
+    assert most[0] == MAX_CONNECTIONS
 # end def

@@ -30,8 +30,19 @@ logger = logging.getLogger(__name__)
 
 
 class ImapError(Exception):
-    """The server answered `NO` / `BAD` or something unexpected."""
+    """The server answered `NO` / `BAD` or something unexpected. `server_text` is what the server said, the whole message when nothing else is known."""
+
+    def __init__(self, message: str, server_text: str | None = None) -> None:
+        super().__init__(message)
+        self.server_text = message if server_text is None else server_text
+    # end def
 # end class
+
+
+def response_text(response: aioimaplib.Response) -> str:
+    """The lines of a response as readable text."""
+    return " ".join(line.decode("utf-8", errors="replace") if isinstance(line, bytes) else str(line) for line in response.lines)
+# end def
 
 
 TRANSIENT_LOGIN_CODES = ("UNAVAILABLE", "SERVERBUG", "INUSE", "LIMIT")
@@ -41,9 +52,10 @@ class ImapLoginError(ImapError):
     """The server refused the `LOGIN`. `transient` is set when its response code (RFC 5530) says the credentials are not the reason."""
 
     def __init__(self, response: aioimaplib.Response) -> None:
-        self.server_text = " ".join(line.decode("utf-8", errors="replace") if isinstance(line, bytes) else str(line) for line in response.lines)
-        self.transient = any(f"[{code}" in self.server_text.upper() for code in TRANSIENT_LOGIN_CODES)
-        super().__init__(f"login failed: {response.result} {response.lines!r}")
+        text = response_text(response)
+        self.transient = any(f"[{code}" in text.upper() for code in TRANSIENT_LOGIN_CODES)
+        self.limit = "[LIMIT" in text.upper()
+        super().__init__(f"login failed: {response.result} {response.lines!r}", server_text=text)
     # end def
 # end class
 
@@ -100,7 +112,7 @@ async def release(connection: ImapConnection) -> None:
 
 def check(response: aioimaplib.Response, what: str) -> aioimaplib.Response:
     if response.result != "OK":
-        raise ImapError(f"{what} failed: {response.result} {response.lines!r}")
+        raise ImapError(f"{what} failed: {response.result} {response.lines!r}", server_text=f"{response.result} {response_text(response)}")
     # end if
     return response
 # end def

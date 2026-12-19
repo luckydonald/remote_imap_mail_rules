@@ -55,6 +55,7 @@ function pick(event: Event): void {
       </button>
     </header>
     <MailSpinner v-if="store.reloading" label="Reloading…" />
+    <p v-if="store.listError" class="message error" role="alert">{{ store.listError }}</p>
     <ul>
       <li v-for="mail in store.messages" :key="mail.uid">
         <button
@@ -83,7 +84,7 @@ function pick(event: Event): void {
         </button>
       </li>
     </ul>
-    <p v-if="!store.loading && store.messages.length === 0 && !store.error" class="hint">
+    <p v-if="!store.loading && store.messages.length === 0 && !store.listError" class="hint">
       No messages.
     </p>
     <MailSpinner v-if="store.loading && !store.reloading" />

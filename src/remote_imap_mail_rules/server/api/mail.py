@@ -3,17 +3,18 @@ It is passed through `resolve_folder`, so a name written like in a rule (`Boxed 
 
 Reading is read-only (`EXAMINE`, `BODY.PEEK`). The two write routes (`/flags`, `/move`) only work with `ACTIONS_ENABLED`."""
 
+from typing import Literal
 from urllib.parse import quote
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...db import mail_events
-from ...db.models import EventKind
+from ...db.models import EventKind, MailEvent
 from ...imap.client import ImapClient, ImapError
-from ...imap.models import FolderCounts
+from ...imap.models import FolderCounts, FolderInfo
 from ...mail import Mail
 from ..html_sanitize import sanitize_html
 from ..imap_session import imap_session
@@ -24,6 +25,7 @@ from .accounts import get_session
 router = APIRouter()
 
 MAX_PAGE = 200
+MAX_SEARCHED = 50  # mails one verify request looks for in other folders
 USER_FLAGS = {"\\Seen", "\\Flagged", "\\Answered"}  # what the mail view may change
 INLINE_TYPES = {"image/png", "image/jpeg", "image/gif", "image/webp", "application/pdf"}
 
@@ -41,23 +43,50 @@ async def fetch_or_none(client: ImapClient, account_id: UUID, folder: str, uid: 
 # end def
 
 
-async def search_moved(client: ImapClient, session: AsyncSession, account_id: UUID, folder: str, uid: int) -> None:
-    """For a `gone` mail that no watcher saw arrive anywhere: looks for its `Message-ID` in the other folders and writes the one hit as `moved_to`."""
-    gone = next((event for event in await mail_events.list_events(session, account_id, folder, uid) if mail_events.is_gone(event)), None)
-    if gone is None or not gone.message_id or "moved_to" in gone.detail or "searched" in gone.detail:
-        return
-    # end if
-    hits: list[tuple[str, int]] = []
-    for info in await client.list_folders():
+async def find_elsewhere(client: ImapClient, folders: list[FolderInfo], folder: str, message_id: str) -> list[tuple[str, int, int | None]]:
+    """Where else a mail with this `Message-ID` is: `(folder, uid, uidvalidity)` per folder that has it. A folder that cannot be searched is skipped."""
+    hits: list[tuple[str, int, int | None]] = []
+    for info in folders:
         if info.selectable and info.name != folder:
-            found = await client.find_message_id(info.name, gone.message_id)
+            try:
+                found = await client.find_message_id(info.name, message_id)
+            except ImapError:
+                continue
+            # end try
             if found is not None:
-                hits.append((info.name, found))
+                hits.append((info.name, found, client.state.uidvalidity if client.state is not None else None))
             # end if
         # end if
     # end for
-    # Written either way, so the folders are searched once per mail; a single hit is the move, several are ambiguous (copies).
-    gone.detail = {**gone.detail, "searched": True, **({"moved_to": {"account_id": str(account_id), "folder": hits[0][0], "uid": hits[0][1]}} if len(hits) == 1 else {})}
+    return hits
+# end def
+
+
+async def unsearched_gone(session: AsyncSession, account_id: UUID, folder: str, uid: int) -> MailEvent | None:
+    """The `gone` entry of a mail the other folders were not yet looked at for."""
+    gone = next((event for event in await mail_events.list_events(session, account_id, folder, uid) if mail_events.is_gone(event)), None)
+    if gone is None or "moved_to" in gone.detail or "searched" in gone.detail:
+        return None
+    # end if
+    return gone
+# end def
+
+
+def note_search(gone: MailEvent, account_id: UUID, hits: list[tuple[str, int, int | None]]) -> None:
+    """Written either way, so the folders are searched once per mail; a single hit is the move, several are ambiguous (copies)."""
+    moved_to = {"moved_to": {"account_id": str(account_id), "folder": hits[0][0], "uid": hits[0][1]}} if len(hits) == 1 else {}
+    gone.detail = {**gone.detail, "searched": True, **moved_to}
+# end def
+
+
+async def search_moved(client: ImapClient, session: AsyncSession, account_id: UUID, folder: str, uid: int) -> None:
+    """For a `gone` mail that no watcher saw arrive anywhere: looks for its `Message-ID` in the other folders and writes the one hit as `moved_to`."""
+    gone = await unsearched_gone(session, account_id, folder, uid)
+    if gone is None or not gone.message_id:
+        return
+    # end if
+    await session.commit()  # no transaction stays open while the mail server is asked
+    note_search(gone, account_id, await find_elsewhere(client, await client.list_folders(), folder, gone.message_id))
     await session.flush()
 # end def
 
@@ -69,6 +98,7 @@ async def not_found(client: ImapClient, session: AsyncSession, account_id: UUID,
         await search_moved(client, session, account_id, folder, uid)
         fate = await mail_events.find_fate(session, account_id, folder, uid)
     # end if
+    await session.commit()  # the exception below would otherwise roll back what the search wrote
     if fate is None:
         return HTTPException(status_code=404, detail="No such message.")
     # end if
@@ -76,6 +106,111 @@ async def not_found(client: ImapClient, session: AsyncSession, account_id: UUID,
         status_code=404,
         detail={"status": fate.status, "account_id": str(fate.account_id) if fate.account_id else None, "folder": fate.folder, "uid": fate.uid},
     )
+# end def
+
+
+class CachedMailIn(BaseModel):
+    uid: int = Field(ge=1)
+    message_id: str | None = Field(default=None, max_length=998, pattern=r"^[^\r\n\x00]*$")  # goes into an IMAP command
+# end class
+
+
+class CachedFolderIn(BaseModel):
+    folder: str
+    uidvalidity: int | None = None
+    mails: list[CachedMailIn]
+# end class
+
+
+class VerifyIn(BaseModel):
+    folders: list[CachedFolderIn]
+# end class
+
+
+class MovedToOut(BaseModel):
+    account_id: UUID
+    folder: str
+    uid: int | None = None
+    uidvalidity: int | None = None
+# end class
+
+
+class MissingOut(BaseModel):
+    uid: int
+    status: Literal["moved", "gone"]
+    to: MovedToOut | None = None
+# end class
+
+
+class VerifiedFolderOut(BaseModel):
+    folder: str
+    uidvalidity: int | None = None
+    reset: bool = False
+    missing: list[MissingOut] = []
+# end class
+
+
+class VerifyOut(BaseModel):
+    folders: list[VerifiedFolderOut]
+# end class
+
+
+@router.post("/accounts/{account_id}/verify")
+async def verify_cached(request: Request, account_id: UUID, body: VerifyIn, session: AsyncSession = Depends(get_session)) -> VerifyOut:
+    """Which of the mails a browser cached are not in their folder any more, and where they went. Read-only on the mail server, one connection.
+
+    The log is asked first; a mail it has no new place for is looked for by its `Message-ID`, at most `MAX_SEARCHED` per request.
+    """
+    results: list[VerifiedFolderOut] = []
+    searched = 0
+    async with imap_session(request, session, account_id) as client:
+        folders = await client.list_folders()
+        selectable = {info.name for info in folders if info.selectable}
+        for entry in body.folders:
+            name = await client.resolve_folder(entry.folder)
+            present: set[int] = set()
+            uidvalidity: int | None = None
+            if name in selectable:
+                present = set(await client.list_uids(name))
+                uidvalidity = client.state.uidvalidity if client.state is not None else None
+            # end if
+            result = VerifiedFolderOut(folder=entry.folder, uidvalidity=uidvalidity)
+            results.append(result)
+            if uidvalidity is not None and entry.uidvalidity is not None and uidvalidity != entry.uidvalidity:
+                result.reset = True  # every UID means something else now
+                continue
+            # end if
+            for mail in entry.mails:
+                if mail.uid in present:
+                    continue
+                # end if
+                fate = await mail_events.find_fate(session, account_id, name, mail.uid)
+                gone = await unsearched_gone(session, account_id, name, mail.uid)
+                await session.commit()  # no transaction stays open while the mail server is asked
+                to = (
+                    MovedToOut(account_id=fate.account_id or account_id, folder=fate.folder, uid=fate.uid)
+                    if fate is not None and fate.status == "moved" and fate.folder is not None
+                    else None
+                )
+                message_id = mail.message_id or (gone.message_id if gone is not None else None)
+                already_searched = fate is not None and fate.status == "gone" and gone is None
+                if (to is None or to.uid is None) and message_id and not already_searched and searched < MAX_SEARCHED:
+                    searched += 1
+                    hits = await find_elsewhere(client, folders, name, message_id)
+                    if len(hits) == 1:
+                        folder, uid, validity = hits[0]
+                        to = MovedToOut(account_id=account_id, folder=folder, uid=uid, uidvalidity=validity)
+                    # end if
+                    if gone is not None:
+                        note_search(gone, account_id, hits)
+                        await session.commit()
+                    # end if
+                # end if
+                result.missing.append(MissingOut(uid=mail.uid, status="moved" if to is not None else "gone", to=to))
+            # end for
+        # end for
+    # end with
+    return VerifyOut(folders=results)
 # end def
 
 

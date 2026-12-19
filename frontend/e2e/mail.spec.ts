@@ -667,3 +667,61 @@ test('works offline from the cache and sends queued changes when the server is b
   await expect.poll(() => calls.some((call) => call.includes('/flags'))).toBe(true)
   await expect(page.locator('.queue-count')).toHaveCount(0)
 })
+
+test('a reload takes a mail that moved away out of the list and the cache', async ({ page }) => {
+  await mockServer(page)
+  await page.goto('/')
+  await logIn(page)
+  await page.getByRole('link', { name: 'Mail', exact: true }).click()
+  const row = page.locator('.row-mail', { hasText: 'Subject 3' })
+  await row.click()
+  await expect(row.getByTitle('Available offline')).toBeVisible()
+
+  await page.route('**/api/mail/**/verify', (route) =>
+    route.fulfill({
+      json: {
+        folders: [
+          {
+            folder: 'INBOX',
+            uidvalidity: null,
+            reset: false,
+            missing: [
+              {
+                uid: 3,
+                status: 'moved',
+                to: { account_id: ACCOUNT_ID, folder: 'Sent', uid: 9, uidvalidity: null },
+              },
+            ],
+          },
+        ],
+      },
+    }),
+  )
+  await page.getByRole('button', { name: 'Reload messages' }).click()
+  await expect(row).toHaveCount(0)
+  await expect(page.locator('.message.fate')).toContainText('Sent')
+})
+
+test('shows what the mail server said when it has too many connections', async ({ page }) => {
+  await mockServer(page)
+  await page.goto('/')
+  await logIn(page)
+  await page.getByRole('link', { name: 'Mail', exact: true }).click()
+  await expect(page.locator('.row-mail')).toHaveCount(2)
+  await page.route('**/api/mail/**/messages?*', (route) =>
+    route.fulfill({
+      status: 429,
+      json: {
+        detail: {
+          code: 'imap_limit',
+          message: 'The mail server refused the login, it has too many connections open.',
+          server: '[LIMIT] Maximum number of connections exceeded',
+        },
+      },
+    }),
+  )
+  await page.getByRole('button', { name: 'Reload messages' }).click()
+  const alert = page.locator('.mail-list [role="alert"]')
+  await expect(alert).toContainText('too many connections open')
+  await expect(alert).toContainText('[LIMIT] Maximum number of connections exceeded')
+})

@@ -5,7 +5,7 @@
  */
 
 import type { Account } from '../accounts-api'
-import type { BodyOptions, Detail, Folder, Page, Summary } from '../mail-api'
+import type { BodyOptions, CachedFolder, Detail, Folder, Page, Summary } from '../mail-api'
 import { dbAll, dbDelete, dbGet, dbKeys, dbPut } from './db'
 
 export type Reason = 'unread' | 'opened' | 'inbox'
@@ -375,10 +375,84 @@ export async function removeMail(accountId: string, folder: string, uid: number)
   await dbDelete('loaded', detailKey(accountId, folder, uid))
   const list = await dbGet<ListRecord>('lists', listKey(accountId, folder))
   if (list) {
-    list.messages = list.messages.filter((item) => item.uid !== uid)
-    list.total = Math.max(0, list.total - 1)
+    const left = list.messages.filter((item) => item.uid !== uid)
+    // A list read again after the mail left does not count it any more.
+    if (left.length < list.messages.length) list.total = Math.max(0, list.total - 1)
+    list.messages = left
     await dbPut('lists', list)
   }
+}
+
+/** Every mail of an account the cache holds or lists, per folder, for asking the server whether it is still there. */
+export async function cachedMails(accountId: string, folder?: string): Promise<CachedFolder[]> {
+  const found = new Map<string, { uidvalidity: number | null; mails: Map<number, string | null> }>()
+  const entry = (name: string, uidvalidity: number | null) => {
+    let known = found.get(name)
+    if (!known) {
+      known = { uidvalidity, mails: new Map() }
+      found.set(name, known)
+    }
+    known.uidvalidity ??= uidvalidity
+    return known
+  }
+  const mine = (record: { accountId: string; folder: string }): boolean =>
+    record.accountId === accountId && (folder === undefined || record.folder === folder)
+  for (const record of (await dbAll<DetailRecord>('details')).filter(mine)) {
+    entry(record.folder, record.uidvalidity).mails.set(record.uid, record.detail.message_id)
+  }
+  for (const list of (await dbAll<ListRecord>('lists')).filter(mine)) {
+    const known = entry(list.folder, list.uidvalidity)
+    for (const item of list.messages)
+      if (!known.mails.has(item.uid)) known.mails.set(item.uid, null)
+  }
+  return [...found]
+    .filter(([, known]) => known.mails.size > 0)
+    .map(([name, known]) => ({
+      folder: name,
+      uidvalidity: known.uidvalidity,
+      mails: [...known.mails].map(([uid, message_id]) => ({ uid, message_id })),
+    }))
+}
+
+/** A cached mail left for another place: it is kept under its new key when a rule still claims it there, else dropped. */
+export async function moveCached(
+  from: { accountId: string; folder: string; uid: number },
+  to: { accountId: string; folder: string; uid: number; uidvalidity: number | null },
+  rules: CacheRules,
+): Promise<void> {
+  const oldKey = detailKey(from.accountId, from.folder, from.uid)
+  const key = detailKey(to.accountId, to.folder, to.uid)
+  const record = await dbGet<DetailRecord>('details', oldKey)
+  const loaded = await dbGet<LoadedRecord>('loaded', oldKey)
+  await removeMail(from.accountId, from.folder, from.uid)
+  if (!record) return
+  const list = await dbGet<ListRecord>('lists', listKey(to.accountId, to.folder))
+  const rank = list ? list.messages.findIndex((item) => item.uid === to.uid) : -1
+  const reasons = reasonsFor(
+    rules,
+    to.folder,
+    record.seen,
+    record.reasons.includes('opened'),
+    rank >= 0 ? rank : null,
+  )
+  if (reasons.length === 0) return
+  const uidvalidity = to.uidvalidity ?? list?.uidvalidity ?? null
+  await dbPut('details', {
+    ...record,
+    ...to,
+    key,
+    uidvalidity,
+    reasons,
+    detail: { ...record.detail, uid: to.uid, uidvalidity },
+  } satisfies DetailRecord)
+  if (loaded)
+    await dbPut('loaded', {
+      ...loaded,
+      key,
+      accountId: to.accountId,
+      folder: to.folder,
+      uid: to.uid,
+    })
 }
 
 /** UIDs of a folder that a background prefetch should fetch, by the rules: the INBOX window and unread mails of opened folders (not the INBOX). */

@@ -153,6 +153,7 @@ export const mockServer = async (
     calls.push(url.pathname.replace(`/api/mail/accounts/${ACCOUNT_ID}`, '') + url.search)
     if (url.pathname.endsWith('/folders')) return route.fulfill({ json: FOLDERS })
     if (url.pathname.endsWith('/events')) return route.fulfill({ json: EVENTS })
+    if (url.pathname.endsWith('/verify')) return route.fulfill({ json: { folders: [] } })
     if (url.pathname.endsWith('/messages') && url.searchParams.has('before_uid'))
       return route.fulfill({
         json: { messages: [summary(1, true)], total: 3, next_before_uid: null },

@@ -25,7 +25,7 @@ const store = useStore()
       aria-label="Reload folders"
       title="Reload folders"
       :disabled="store.foldersLoading"
-      @click="store.reloadFolders()"
+      @click="store.refreshFolders()"
     >
       ↻
     </button>

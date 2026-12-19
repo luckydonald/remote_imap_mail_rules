@@ -92,6 +92,7 @@ def create_app(
     app.state.raw_imap_factory = imap_factory
     imap_factory = recording_factory(imap_factory, session_factory)
     app.state.imap_factory = imap_factory
+    app.state.imap_slots = {}  # per account, see `imap_session.connection_slot`
     store: RulesStore = FileRulesStore(settings.rules_path) if settings.rules_path else DatabaseRulesStore(session_factory, settings.git_dir)
     app.state.rules_store = store
     app.state.git = GitService(GitRepo(settings.git_dir, settings.git_state_dir), session_factory, settings.secret_key)

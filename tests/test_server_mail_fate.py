@@ -101,3 +101,70 @@ def test_gone_mail_is_searched_in_other_folders(client: TestClient, account_id: 
 # end def
 
 
+
+
+def verify(client: TestClient, account_id: str, folder: str, mails: list[dict[str, Any]], uidvalidity: int | None = None) -> dict[str, Any]:
+    body = {"folders": [{"folder": folder, "uidvalidity": uidvalidity, "mails": mails}]}
+    response = client.post(f"/api/mail/accounts/{account_id}/verify", json=body)
+    assert response.status_code == 200, response.text
+    return response.json()["folders"][0]  # type: ignore[no-any-return]
+# end def
+
+
+def test_verify_keeps_present_mails_and_reports_deleted_ones(client: TestClient, account_id: str, server: FakeServer) -> None:
+    server.delete("INBOX", 3)
+    result = verify(client, account_id, "INBOX", [{"uid": 2}, {"uid": 3}])
+    assert result["missing"] == [{"uid": 3, "status": "gone", "to": None}]
+    assert not result["reset"]
+# end def
+
+
+def test_verify_follows_a_logged_rule_move(client: TestClient, account_id: str, server: FakeServer) -> None:
+    server.delete("INBOX", 3)
+    acc = UUID(account_id)
+    log(client, lambda s: mail_events.record_event(s, acc, "INBOX", 3, EventKind.action, message_id="<m3@x>", rule_name="r", detail={"type": "move", "status": "done", "folder": "Sent"}))
+    log(client, lambda s: mail_events.record_event(s, acc, "Sent", 7, EventKind.action, message_id="<m3@x>", rule_name="r", detail={"type": "moved_in", "status": "done", "from": {"account_id": account_id, "folder": "INBOX", "uid": 3}}))
+    missing = verify(client, account_id, "INBOX", [{"uid": 3}])["missing"][0]
+    assert (missing["status"], missing["to"]["folder"], missing["to"]["uid"]) == ("moved", "Sent", 7)
+# end def
+
+
+def test_verify_finds_a_move_by_message_id(client: TestClient, account_id: str, server: FakeServer) -> None:
+    server.delete("INBOX", 3)
+    server.add("Sent", 9, "moved by someone", message_id="<found@x>")
+    missing = verify(client, account_id, "INBOX", [{"uid": 3, "message_id": "<found@x>"}])["missing"][0]
+    assert (missing["status"], missing["to"]["folder"], missing["to"]["uid"]) == ("moved", "Sent", 9)
+    assert missing["to"]["uidvalidity"] == server.folders["Sent"].uidvalidity
+# end def
+
+
+def test_verify_does_not_guess_between_copies(client: TestClient, account_id: str, server: FakeServer) -> None:
+    server.delete("INBOX", 3)
+    server.add("Sent", 9, "copy", message_id="<twice@x>")
+    server.add("Entw&APw-rfe", 9, "copy", message_id="<twice@x>")
+    assert verify(client, account_id, "INBOX", [{"uid": 3, "message_id": "<twice@x>"}])["missing"][0]["status"] == "gone"
+# end def
+
+
+def test_verify_of_a_changed_uidvalidity_and_a_removed_folder(client: TestClient, account_id: str, server: FakeServer) -> None:
+    result = verify(client, account_id, "INBOX", [{"uid": 3}], uidvalidity=server.folders["INBOX"].uidvalidity + 1)
+    assert result["reset"] and result["missing"] == []
+    assert verify(client, account_id, "Removed", [{"uid": 3}])["missing"] == [{"uid": 3, "status": "gone", "to": None}]
+# end def
+
+
+def test_verify_refuses_line_breaks_in_a_message_id(client: TestClient, account_id: str) -> None:
+    body = {"folders": [{"folder": "INBOX", "mails": [{"uid": 3, "message_id": "<a>\r\nx LOGOUT"}]}]}
+    assert client.post(f"/api/mail/accounts/{account_id}/verify", json=body).status_code == 422
+# end def
+
+
+def test_the_search_result_outlives_the_404(client: TestClient, account_id: str, server: FakeServer) -> None:
+    server.delete("INBOX", 3)
+    server.add("Sent", 9, "moved by someone", message_id="<found@x>")
+    acc = UUID(account_id)
+    log(client, lambda s: mail_events.record_event(s, acc, "INBOX", 3, EventKind.user_action, message_id="<found@x>", detail={"type": "gone"}))
+    assert client.get(url(account_id, 3), params={"folder": "INBOX"}).status_code == 404
+    events = log(client, lambda s: mail_events.list_events(s, acc, "INBOX", 3))
+    assert events[0].detail["moved_to"]["uid"] == 9
+# end def

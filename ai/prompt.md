@@ -1600,3 +1600,28 @@ If I remember right, we log movements of mail, so we can query that database for
 
 ❯ Per folder is still useful
 
+❯ Make sure the cached emails are checked to still exist in that folder or moved somewhere else after refreshing.
+
+❯ Question answered.
+> <details><summary>
+>
+>> 1. Your note says fetching a moved mail answers 502. Bugsink shows most of these 502s are the mail server's connection limit ([LIMIT] mail_max_userip_connections=20), because every browser request logs in again, on top of the watcher's one connection per folder. Should this plan also fix that?
+>
+> (click to expand)
+>
+> </summary>
+>
+>> **502 scope** (1/1) <kbd>Single Select</kbd><br>
+>> Your note says fetching a moved mail answers 502. Bugsink shows most of these 502s are the mail server's connection limit ([LIMIT] mail_max_userip_connections=20), because every browser request logs in again, on top of the watcher's one connection per folder. Should this plan also fix that?
+> - [ ] 1\. Cap connections too (Recommended)
+>   - _Besides the cache check: at most 3 browser connections per account at once, further requests wait their turn, and a limit error no longer shrinks the page size._
+> - [ ] 2\. Cache check only
+>   - _Verify cached mails and fix the moved-mail lookup; handle the connection limit as a separate task._
+> - [x] 3\. _Type something:_
+>   - > Yes, cap connections, too. Make sure the caldav error is properly comunicated in the frontend, and not just displaying a generic 502 error.
+>
+> </details>
+>
+
+❯ Plan accepted.
+

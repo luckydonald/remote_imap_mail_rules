@@ -47,6 +47,7 @@ const detail = (uid: number) => ({
 })
 
 let down = false
+let verified: unknown[] = []
 const calls: string[] = []
 
 function stubServer(): void {
@@ -58,6 +59,7 @@ function stubServer(): void {
       calls.push(`${init?.method ?? 'GET'} ${url}`)
       const json = (body: unknown): Promise<Response> =>
         Promise.resolve(new Response(JSON.stringify(body)))
+      if (url.endsWith('/verify')) return json({ folders: verified })
       if (url === '/api/accounts') return json([{ id: 'acc', name: 'Private' }])
       if (url.endsWith('/folders'))
         return json([
@@ -92,6 +94,7 @@ beforeEach(async () => {
   await clearAll()
   queued.value = []
   down = false
+  verified = []
   calls.length = 0
   setOnline(true)
   stubServer()
@@ -153,6 +156,54 @@ describe('reading offline', () => {
     await first.openMessage(2)
     expect(first.detail).toBeNull()
     expect(first.error).toContain('Could not load the message')
+  })
+})
+
+describe('checking cached mails after a refresh', () => {
+  const movedAway = {
+    folder: 'INBOX',
+    uidvalidity: 1,
+    reset: false,
+    missing: [
+      {
+        uid: 2,
+        status: 'moved',
+        to: { account_id: 'acc', folder: 'Archive', uid: 50, uidvalidity: 1 },
+      },
+    ],
+  }
+
+  it('keeps a moved mail under its new place, drops the row and shows the banner', async () => {
+    const store = useStore()
+    await store.loadAccounts()
+    await store.openMessage(2)
+    verified = [movedAway]
+    await store.reloadMessages()
+    expect(store.messages.map((m) => m.uid)).toEqual([1])
+    expect(store.fate).toEqual({ status: 'moved', accountId: 'acc', folder: 'Archive', uid: 50 })
+    expect(store.detail?.text).toBe('body 2')
+    expect(await loadDetail('acc', 'INBOX', 2)).toBeNull()
+    expect((await loadDetail('acc', 'Archive', 50))?.uid).toBe(50)
+  })
+
+  it('leaves mails with a queued action to the queue', async () => {
+    const store = useStore()
+    await store.loadAccounts()
+    await store.openMessage(2)
+    down = true
+    await store.setSeen(true)
+    down = false
+    setOnline(true)
+    calls.length = 0
+    const bodies: string[] = []
+    const real = fetch
+    vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).endsWith('/verify')) bodies.push(String(init?.body))
+      return real(input, init)
+    })
+    await store.reloadMessages()
+    const asked = JSON.parse(bodies[0]!) as { folders: { mails: { uid: number }[] }[] }
+    expect(asked.folders[0]!.mails.map((m) => m.uid)).toEqual([1])
   })
 })
 

@@ -14,6 +14,8 @@ import {
   reducedPageSizes,
   resetPageSizes,
   markSeen,
+  cachedMails,
+  moveCached,
   purge,
   rememberLoaded,
   removeMail,
@@ -330,5 +332,40 @@ describe('page size after 502', () => {
     expect(await reducedPageSizes()).toHaveLength(1)
     await resetPageSizes()
     expect(await loadPageSize('a', 'INBOX')).toBe(50)
+  })
+})
+
+describe('mails that left their folder', () => {
+  it('lists every cached and listed mail of an account', async () => {
+    await savePage('a', 'Work', null, page([2, 1]))
+    await saveDetail('a', 'Work', detail(2), RULES, true)
+    expect(await cachedMails('a')).toEqual([
+      {
+        folder: 'Work',
+        uidvalidity: 5,
+        mails: [
+          { uid: 2, message_id: undefined },
+          { uid: 1, message_id: null },
+        ],
+      },
+    ])
+    expect(await cachedMails('b')).toEqual([])
+  })
+
+  it('re-keys a moved mail, or drops it when no rule claims it there', async () => {
+    await saveDetail('a', 'Work', detail(1), RULES, true)
+    await saveDetail('a', 'Work', detail(2), RULES, true)
+    const from = (uid: number) => ({ accountId: 'a', folder: 'Work', uid })
+    const to = { accountId: 'a', folder: 'Archive', uid: 7, uidvalidity: 9 }
+    await moveCached(from(1), to, RULES)
+    expect(await loadDetail('a', 'Work', 1)).toBeNull()
+    expect((await loadDetail('a', 'Archive', 7))?.uid).toBe(7)
+    await moveCached(
+      from(2),
+      { ...to, uid: 8 },
+      { ...RULES, cacheUnread: false, cacheOpenedUnread: false },
+    )
+    expect(await loadDetail('a', 'Work', 2)).toBeNull()
+    expect(await loadDetail('a', 'Archive', 8)).toBeNull()
   })
 })

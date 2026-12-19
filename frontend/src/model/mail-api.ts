@@ -118,6 +118,40 @@ export async function listMessages(
   return json<Page>(await fetch(`${MAIL}/accounts/${accountId}/messages?${query}`))
 }
 
+export interface CachedFolder {
+  folder: string
+  uidvalidity: number | null
+  mails: { uid: number; message_id: string | null }[]
+}
+
+export interface MovedTo {
+  account_id: string
+  folder: string
+  uid: number | null
+  uidvalidity: number | null
+}
+
+export interface VerifiedFolder {
+  folder: string
+  uidvalidity: number | null
+  /** The folder's `UIDVALIDITY` changed, nothing cached of it is good any more. */
+  reset: boolean
+  missing: { uid: number; status: 'moved' | 'gone'; to: MovedTo | null }[]
+}
+
+/** Which cached mails left their folder, and where they went. */
+export async function verifyMails(
+  accountId: string,
+  folders: CachedFolder[],
+): Promise<VerifiedFolder[]> {
+  const response = await fetch(`${MAIL}/accounts/${accountId}/verify`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ folders }),
+  })
+  return (await json<{ folders: VerifiedFolder[] }>(response)).folders
+}
+
 /** What the server may let the HTML load: remote images and its own CSS, both off unless asked for. */
 export interface BodyOptions {
   remoteImages?: boolean

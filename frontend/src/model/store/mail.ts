@@ -7,7 +7,10 @@ import { ApiError, describeError } from '../http'
 import type { usePrefs } from './prefs'
 import { isNetworkError, onReconnect, setOnline, useOnline } from '../online'
 import {
+  cachedMails,
   cachedUids as readCachedUids,
+  dropFolder,
+  moveCached,
   loadDetail,
   loadedFor,
   loadFolders,
@@ -15,7 +18,6 @@ import {
   markSeen,
   purge,
   removeMail,
-  saveDetail,
   wanted,
   type CacheRules,
 } from '../offline/cache'
@@ -27,6 +29,7 @@ import {
   listEvents,
   moveMessage,
   setFlags,
+  verifyMails,
   type BodyOptions,
   type Detail,
   type Fate,
@@ -106,6 +109,8 @@ export function useMail(prefs: ReturnType<typeof usePrefs>) {
   const eventsOffline = ref(false)
   const { isOnline } = useOnline()
   const error = ref('')
+  /** What went wrong with the open folder's list, shown on top of it. */
+  const listError = ref('')
   /** Set when the open mail left its place (moved or deleted); the view stays open with a banner until another mail is opened or it is closed. */
   const fate = ref<Fate | null>(null)
   const loading = ref(false)
@@ -216,6 +221,7 @@ export function useMail(prefs: ReturnType<typeof usePrefs>) {
     accounts.value = []
     resetPlace()
     error.value = ''
+    listError.value = ''
     pane.value = 'folders'
     panelOpen.value = false
     fillDetached.value = false
@@ -230,12 +236,12 @@ export function useMail(prefs: ReturnType<typeof usePrefs>) {
     onUnauthorized = handler
   }
 
-  function fail(prefix: string, caught: unknown): void {
+  function fail(prefix: string, caught: unknown, target = error): void {
     if (caught instanceof ApiError && caught.status === 401) {
       onUnauthorized()
       return
     }
-    error.value = `${prefix}: ${describeError(caught)}`
+    target.value = `${prefix}: ${describeError(caught)}`
   }
 
   /** `target` is the place a URL asks for, which wins over the one of the last session. */
@@ -294,6 +300,7 @@ export function useMail(prefs: ReturnType<typeof usePrefs>) {
       selectedUid.value = null
     }
     error.value = ''
+    listError.value = ''
     pane.value = 'folders'
     foldersLoading.value = true
     try {
@@ -333,6 +340,7 @@ export function useMail(prefs: ReturnType<typeof usePrefs>) {
     detail.value = null
     selectedUid.value = null
     error.value = ''
+    listError.value = ''
     loading.value = false
     pane.value = 'list'
     // The mail only loads once the folders (already in) and the list are, so it never shows before them.
@@ -349,6 +357,7 @@ export function useMail(prefs: ReturnType<typeof usePrefs>) {
   async function prefetch(): Promise<void> {
     if (prefetching || !isOnline.value) return
     prefetching = true
+    let full = false
     try {
       const rules = cacheRules()
       for (const account of accounts.value) {
@@ -366,23 +375,114 @@ export function useMail(prefs: ReturnType<typeof usePrefs>) {
         const todo = await wanted(account.id, rules)
         let next = 0
         const worker = async (): Promise<void> => {
-          while (isOnline.value && next < todo.length) {
+          while (isOnline.value && !full && next < todo.length) {
             const item = todo[next++]!
             try {
               await readMail(account.id, item.folder, item.uid, {}, rules, false)
             } catch (caught) {
               if (isNetworkError(caught)) return
+              full ||= isFull(caught)
               // A mail that is gone or fails is skipped.
             }
           }
         }
         await Promise.all(Array.from({ length: PREFETCH_POOL }, worker))
+        if (full) break
       }
     } catch {
       // Prefetching is best effort, the next round tries again.
     } finally {
       prefetching = false
       await refreshCached()
+    }
+  }
+
+  /** The mail server has too many connections open, so a background round gives up. */
+  function isFull(caught: unknown): boolean {
+    return caught instanceof ApiError && caught.status === 429
+  }
+
+  /**
+   * Asks the server whether the cached mails of an account (or of one folder) are still where they were: a moved one is kept under its new key,
+   * a gone one is dropped, and the open mail gets the banner. Mails with a queued action are left to the queue. Failures are thrown.
+   */
+  async function verifyCached(id: string, only?: string): Promise<void> {
+    if (!isOnline.value) return
+    const folderList = await cachedMails(id, only)
+    // The open mail may not be one the cache keeps.
+    const open = detail.value
+    const openFolder = folder.value
+    if (
+      open &&
+      openFolder !== null &&
+      accountId.value === id &&
+      selectedUid.value === open.uid &&
+      (only === undefined || only === openFolder)
+    ) {
+      let entry = folderList.find((item) => item.folder === openFolder)
+      if (!entry) {
+        entry = { folder: openFolder, uidvalidity: open.uidvalidity ?? null, mails: [] }
+        folderList.push(entry)
+      }
+      if (!entry.mails.some((item) => item.uid === open.uid))
+        entry.mails.push({ uid: open.uid, message_id: open.message_id })
+    }
+    for (const entry of folderList) {
+      entry.mails = entry.mails.filter(
+        (mail) =>
+          !queued.value.some(
+            (item) =>
+              item.accountId === id && item.folder === entry.folder && item.uid === mail.uid,
+          ),
+      )
+    }
+    const asked = folderList.filter((entry) => entry.mails.length > 0)
+    if (asked.length === 0) return
+    for (const result of await verifyMails(id, asked)) {
+      if (result.reset) {
+        await dropFolder(id, result.folder)
+        continue
+      }
+      for (const { uid, status, to } of result.missing) {
+        const shown = accountId.value === id && folder.value === result.folder
+        if (shown && selectedUid.value === uid) {
+          fate.value = {
+            status,
+            accountId: to?.account_id ?? null,
+            folder: to?.folder ?? null,
+            uid: to?.uid ?? null,
+          }
+        }
+        if (to && to.uid !== null) {
+          await moveCached(
+            { accountId: id, folder: result.folder, uid },
+            {
+              accountId: to.account_id,
+              folder: to.folder,
+              uid: to.uid,
+              uidvalidity: to.uidvalidity,
+            },
+            cacheRules(),
+          )
+        } else {
+          await removeMail(id, result.folder, uid)
+        }
+        // The counts were just read from the server, only the row goes.
+        if (shown) messages.value = messages.value.filter((item) => item.uid !== uid)
+      }
+    }
+    await refreshCached()
+  }
+
+  /** The folder pane's reload: the folders, then the cached mails of the account. */
+  async function refreshFolders(): Promise<void> {
+    const id = accountId.value
+    await reloadFolders()
+    if (id === null) return
+    try {
+      await verifyCached(id)
+    } catch (caught) {
+      if (!isNetworkError(caught)) fail('Could not check the cached messages', caught, listError)
     }
   }
 
@@ -398,6 +498,13 @@ export function useMail(prefs: ReturnType<typeof usePrefs>) {
     await purge(cacheRules())
     await sendQueue()
     await reloadFolders()
+    try {
+      for (const account of accounts.value) await verifyCached(account.id)
+    } catch (caught) {
+      if (caught instanceof ApiError && caught.status === 401) onUnauthorized()
+      if (isFull(caught)) return
+      // Best effort, the next round asks again.
+    }
     await prefetch()
     await refreshCached()
   }
@@ -441,6 +548,7 @@ export function useMail(prefs: ReturnType<typeof usePrefs>) {
     if (id === null || name === null || loading.value) return
     const ticket = ++listTicket
     loading.value = true
+    listError.value = ''
     try {
       const before = messages.value.length > 0 ? nextBefore.value : null
       if (messages.value.length > 0 && before === null) return
@@ -461,7 +569,7 @@ export function useMail(prefs: ReturnType<typeof usePrefs>) {
       total.value = page.total
       nextBefore.value = page.next_before_uid
     } catch (caught) {
-      if (ticket === listTicket) fail('Could not load the messages', caught)
+      if (ticket === listTicket) fail('Could not load the messages', caught, listError)
     } finally {
       if (ticket === listTicket) loading.value = false
       await refreshCached()
@@ -509,6 +617,7 @@ export function useMail(prefs: ReturnType<typeof usePrefs>) {
     const ticket = ++listTicket
     loading.value = true
     reloading.value = true
+    listError.value = ''
     try {
       const page = await readPage(id, name, null, prefs.pageSize.value)
       if (ticket !== listTicket) return
@@ -516,11 +625,17 @@ export function useMail(prefs: ReturnType<typeof usePrefs>) {
       total.value = page.total
       nextBefore.value = page.next_before_uid
     } catch (caught) {
-      if (ticket === listTicket) fail('Could not reload the messages', caught)
+      if (ticket === listTicket) fail('Could not reload the messages', caught, listError)
+      return
     } finally {
       if (ticket === listTicket) loading.value = false
       reloading.value = false
       await refreshCached()
+    }
+    try {
+      await verifyCached(id, name)
+    } catch (caught) {
+      if (!isNetworkError(caught)) fail('Could not check the cached messages', caught, listError)
     }
   }
 
@@ -576,16 +691,15 @@ export function useMail(prefs: ReturnType<typeof usePrefs>) {
     fate.value = left
     const shown = detail.value ?? (await loadDetail(id, name, uid))
     if (shown && detail.value === null) detail.value = shown
-    if (
-      left.status === 'moved' &&
-      shown &&
-      left.folder !== null &&
-      left.uid !== null &&
-      (left.accountId ?? id) === id
-    ) {
-      await saveDetail(id, left.folder, { ...shown, uid: left.uid }, cacheRules(), false)
+    if (left.status === 'moved' && left.folder !== null && left.uid !== null) {
+      await moveCached(
+        { accountId: id, folder: name, uid },
+        { accountId: left.accountId ?? id, folder: left.folder, uid: left.uid, uidvalidity: null },
+        cacheRules(),
+      )
+    } else {
+      await removeMail(id, name, uid)
     }
-    await removeMail(id, name, uid)
     const row = messages.value.find((item) => item.uid === uid)
     if (row) {
       messages.value = messages.value.filter((item) => item.uid !== uid)
@@ -789,6 +903,8 @@ export function useMail(prefs: ReturnType<typeof usePrefs>) {
     events,
     selectedUid,
     error,
+    listError,
+    refreshFolders,
     loading,
     reloading,
     foldersLoading,
