@@ -5,6 +5,7 @@ import ConditionNode from './ConditionNode.vue'
 import FieldValue from './FieldValue.vue'
 import DryRunPanel from './DryRunPanel.vue'
 import OnlineOnly from './OnlineOnly.vue'
+import RuleCheckBar from './RuleCheckBar.vue'
 import LocationsEditor from './LocationsEditor.vue'
 import { useStore } from '@/model/store'
 import MailChip from './MailChip.vue'
@@ -35,6 +36,7 @@ function setDescription(text: string): void {
       </li>
     </ul>
     <MailChip v-if="store.fillContext" />
+    <RuleCheckBar v-if="store.active" :index="index" />
     <div class="row">
       <input v-model="model.name" class="title" placeholder="Rule name" aria-label="Rule name" />
       <FieldValue v-model="model.enabled" :fallback="true">

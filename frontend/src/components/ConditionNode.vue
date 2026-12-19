@@ -9,6 +9,7 @@ import NumberEditor from './condition/NumberEditor.vue'
 import PresenceEditor from './condition/PresenceEditor.vue'
 import TemplateUseEditor from './condition/TemplateUseEditor.vue'
 import { expressionTypes, newExpression, typeLabels, type ExpressionType } from '@/model/catalog'
+import { mark, markClass } from '@/model/check-text'
 import { CURRENT_TEMPLATE } from '@/model/context'
 import { useStore } from '@/model/store'
 import { usableTemplates } from '@/model/validate'
@@ -35,6 +36,11 @@ const currentTemplate = inject(CURRENT_TEMPLATE, undefined)
 
 const node = computed(() => props.modelValue)
 const isGroup = computed(() => ['all', 'any', 'not'].includes(node.value.type))
+
+/** Whether the example mail matches this block, `undefined` without a rule check. */
+const checked = computed(() =>
+  props.ruleIndex === undefined ? undefined : store.checkMark(node.value),
+)
 
 const templateHint = computed(() =>
   currentTemplate === undefined && props.ruleIndex !== undefined && node.value.type !== 'template'
@@ -134,6 +140,13 @@ function wrap(type: 'all' | 'any' | 'not'): void {
 <template>
   <div class="node" :class="[`node-${node.type}`, { group: isGroup }]">
     <div class="node-bar">
+      <span
+        v-if="checked !== undefined"
+        class="check-mark"
+        :class="markClass(checked)"
+        :title="checked === null ? 'Being checked' : checked ? 'Matches' : 'Does not match'"
+        >{{ mark(checked) }}</span
+      >
       <select
         :value="node.type"
         aria-label="Condition type"

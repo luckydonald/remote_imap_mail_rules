@@ -1657,3 +1657,28 @@ If I remember right, we log movements of mail, so we can query that database for
 > </details>
 >
 
+❯ Make that check efficient for changes, I.e. allowing you to re-requests only parts of the tree that changed, and have the frontend do simple "that item in an group changed, bubble that state upwards" state changes. E.g. one of the or group conditions is edited, and therefore only that one is checked with the server, and if the state changes, the frontend recalculates the upper AND/NOT/OR groups automatically without needed to have the server resend the full result of the rule, making possibly huge rules performant to change and edit. Idea to discuss: Possibly we can actually have the server only calculate the tree leaves, and have the frontend do the groups?
+
+❯ Question answered.
+> <details><summary>
+>
+>> 1. The server would check only single conditions, and the browser would combine AND/OR/NOT. Who should work out the rule verdict (acts / shadowed by an earlier rule / steps taken)?
+>
+> (click to expand)
+>
+> </summary>
+>
+>> **Verdict** (1/1) <kbd>Single Select</kbd><br>
+>> The server would check only single conditions, and the browser would combine AND/OR/NOT. Who should work out the rule verdict (acts / shadowed by an earlier rule / steps taken)?
+> - [ ] 1\. Browser too (Recommended)
+>   - _Edits, reordering rules and changing actions update instantly. Costs about 60 lines of chain logic duplicated in TypeScript, kept in step with Python by shared test cases._
+> - [ ] 2\. Server, from results
+>   - _The browser combines AND/OR/NOT for the marks, and a second small request sends the per-rule results to the server, which answers the verdicts. No duplicated chain logic, but one more round trip after changes._
+> - [x] 3\. _Type something:_
+>   - > A kinda makes sense if we have a proper test matrix for the results (json file?) which both implementations would need to pass, with 100% coverage. Second way sound also not too bad, but when we calculate the AND/OR/NOT chain we should also already send the leaves? Makes no use to calculate them for both requests? And I was kinda thinking of giving the server function basically something like "tree position(s)" which would tell it what to calculate recursively. What's your recommendation?
+>
+> </details>
+>
+
+❯ Plan accepted.
+

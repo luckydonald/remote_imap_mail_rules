@@ -1,0 +1,4038 @@
+{
+ "account": "6f1c1d0e-5a52-4f6c-9a4e-0f7a6b2f3a11",
+ "mail": {
+  "folder": "INBOX",
+  "size": 2048,
+  "date_received": "2020-01-01T10:00:00+00:00",
+  "headers": "From: Billing <billing@shop.example>\nSubject: Invoice March\nX-Kind: bill\n\n"
+ },
+ "cases": [
+  {
+   "name": "nested groups, a move shadows the next rule",
+   "flags": [],
+   "templates": {},
+   "rules": [
+    {
+     "name": "move",
+     "locations": [
+      {
+       "account_id": "6f1c1d0e-5a52-4f6c-9a4e-0f7a6b2f3a11"
+      }
+     ],
+     "when": {
+      "type": "all",
+      "conditions": [
+       {
+        "type": "text",
+        "field": "subject",
+        "operator": "contains",
+        "value": "invoice"
+       },
+       {
+        "type": "any",
+        "conditions": [
+         {
+          "type": "text",
+          "field": "subject",
+          "operator": "contains",
+          "value": "newsletter"
+         },
+         {
+          "type": "not",
+          "condition": {
+           "type": "text",
+           "field": "subject",
+           "operator": "contains",
+           "value": "newsletter"
+          }
+         }
+        ]
+       },
+       {
+        "type": "not",
+        "condition": {
+         "type": "any",
+         "conditions": [
+          {
+           "type": "text",
+           "field": "subject",
+           "operator": "contains",
+           "value": "newsletter"
+          },
+          {
+           "type": "all",
+           "conditions": [
+            {
+             "type": "text",
+             "field": "subject",
+             "operator": "contains",
+             "value": "invoice"
+            },
+            {
+             "type": "text",
+             "field": "subject",
+             "operator": "contains",
+             "value": "newsletter"
+            }
+           ]
+          }
+         ]
+        }
+       }
+      ]
+     },
+     "actions": [
+      {
+       "type": "mark_read"
+      },
+      {
+       "type": "move",
+       "folder": "Archive"
+      }
+     ]
+    },
+    {
+     "name": "later",
+     "locations": [
+      {
+       "account_id": "6f1c1d0e-5a52-4f6c-9a4e-0f7a6b2f3a11"
+      }
+     ],
+     "when": {
+      "type": "any",
+      "conditions": [
+       {
+        "type": "text",
+        "field": "subject",
+        "operator": "contains",
+        "value": "invoice"
+       }
+      ]
+     },
+     "actions": [
+      {
+       "type": "flag"
+      }
+     ]
+    },
+    {
+     "name": "never",
+     "locations": [
+      {
+       "account_id": "6f1c1d0e-5a52-4f6c-9a4e-0f7a6b2f3a11"
+      }
+     ],
+     "when": {
+      "type": "any",
+      "conditions": [
+       {
+        "type": "text",
+        "field": "subject",
+        "operator": "contains",
+        "value": "newsletter"
+       },
+       {
+        "type": "all",
+        "conditions": [
+         {
+          "type": "text",
+          "field": "subject",
+          "operator": "contains",
+          "value": "newsletter"
+         },
+         {
+          "type": "text",
+          "field": "subject",
+          "operator": "contains",
+          "value": "invoice"
+         }
+        ]
+       },
+       {
+        "type": "not",
+        "condition": {
+         "type": "text",
+         "field": "subject",
+         "operator": "contains",
+         "value": "invoice"
+        }
+       }
+      ]
+     },
+     "actions": [
+      {
+       "type": "flag"
+      }
+     ]
+    }
+   ],
+   "covered": [
+    true,
+    true,
+    true
+   ],
+   "leaves": [
+    {
+     "leaf": {
+      "type": "text",
+      "field": "subject",
+      "operator": "contains",
+      "value": "invoice"
+     },
+     "matched": true
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "subject",
+      "operator": "contains",
+      "value": "newsletter"
+     },
+     "matched": false
+    }
+   ],
+   "rounds": [
+    0
+   ],
+   "expect": [
+    {
+     "verdict": "acts",
+     "state": true,
+     "steps": [
+      {
+       "type": "mark_read",
+       "status": "planned",
+       "reason": null,
+       "args": {}
+      },
+      {
+       "type": "move",
+       "status": "planned",
+       "reason": null,
+       "args": {
+        "folder": "Archive"
+       }
+      }
+     ]
+    },
+    {
+     "verdict": "shadowed",
+     "state": true,
+     "shadowed_by": "move"
+    },
+    {
+     "verdict": "no_match",
+     "state": false
+    }
+   ]
+  },
+  {
+   "name": "an earlier rule's change lets a later one act",
+   "flags": [],
+   "templates": {},
+   "rules": [
+    {
+     "name": "read",
+     "locations": [
+      {
+       "account_id": "6f1c1d0e-5a52-4f6c-9a4e-0f7a6b2f3a11"
+      }
+     ],
+     "when": {
+      "type": "bool",
+      "field": "seen",
+      "value": false
+     },
+     "actions": [
+      {
+       "type": "mark_read"
+      }
+     ]
+    },
+    {
+     "name": "flag seen",
+     "locations": [
+      {
+       "account_id": "6f1c1d0e-5a52-4f6c-9a4e-0f7a6b2f3a11"
+      }
+     ],
+     "when": {
+      "type": "bool",
+      "field": "seen",
+      "value": true
+     },
+     "actions": [
+      {
+       "type": "flag"
+      }
+     ]
+    },
+    {
+     "name": "unseen too",
+     "locations": [
+      {
+       "account_id": "6f1c1d0e-5a52-4f6c-9a4e-0f7a6b2f3a11"
+      }
+     ],
+     "when": {
+      "type": "bool",
+      "field": "seen",
+      "value": false
+     },
+     "actions": [
+      {
+       "type": "flag"
+      }
+     ]
+    }
+   ],
+   "covered": [
+    true,
+    true,
+    true
+   ],
+   "leaves": [
+    {
+     "leaf": {
+      "type": "bool",
+      "field": "seen",
+      "value": false
+     },
+     "matched": true
+    },
+    {
+     "leaf": {
+      "type": "bool",
+      "field": "seen",
+      "value": true
+     },
+     "matched": false
+    },
+    {
+     "leaf": {
+      "type": "bool",
+      "field": "seen",
+      "value": false
+     },
+     "matched": false,
+     "flags": [
+      "\\Seen"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "bool",
+      "field": "seen",
+      "value": true
+     },
+     "matched": true,
+     "flags": [
+      "\\Seen"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "bool",
+      "field": "seen",
+      "value": false
+     },
+     "matched": false,
+     "flags": [
+      "\\Flagged",
+      "\\Seen"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "bool",
+      "field": "seen",
+      "value": true
+     },
+     "matched": true,
+     "flags": [
+      "\\Flagged",
+      "\\Seen"
+     ]
+    }
+   ],
+   "rounds": [
+    0,
+    1
+   ],
+   "expect": [
+    {
+     "verdict": "acts",
+     "state": true,
+     "steps": [
+      {
+       "type": "mark_read",
+       "status": "planned",
+       "reason": null,
+       "args": {}
+      }
+     ]
+    },
+    {
+     "verdict": "acts",
+     "state": false,
+     "steps": [
+      {
+       "type": "flag",
+       "status": "planned",
+       "reason": null,
+       "args": {
+        "value": true
+       }
+      }
+     ]
+    },
+    {
+     "verdict": "shadowed",
+     "state": true,
+     "shadowed_by": "read"
+    }
+   ]
+  },
+  {
+   "name": "nothing to change stops the pass",
+   "flags": [
+    "\\Flagged",
+    "\\Seen",
+    "work"
+   ],
+   "templates": {},
+   "rules": [
+    {
+     "name": "already",
+     "locations": [
+      {
+       "account_id": "6f1c1d0e-5a52-4f6c-9a4e-0f7a6b2f3a11"
+      }
+     ],
+     "when": {
+      "type": "text",
+      "field": "subject",
+      "operator": "contains",
+      "value": "invoice"
+     },
+     "actions": [
+      {
+       "type": "mark_read"
+      },
+      {
+       "type": "flag"
+      },
+      {
+       "type": "keyword",
+       "keyword": "WORK",
+       "value": true
+      },
+      {
+       "type": "move",
+       "folder": "INBOX"
+      },
+      {
+       "type": "flag",
+       "value": true
+      }
+     ]
+    },
+    {
+     "name": "later",
+     "locations": [
+      {
+       "account_id": "6f1c1d0e-5a52-4f6c-9a4e-0f7a6b2f3a11"
+      }
+     ],
+     "when": {
+      "type": "text",
+      "field": "subject",
+      "operator": "contains",
+      "value": "invoice"
+     },
+     "actions": [
+      {
+       "type": "mark_unread"
+      }
+     ]
+    }
+   ],
+   "covered": [
+    true,
+    true
+   ],
+   "leaves": [
+    {
+     "leaf": {
+      "type": "text",
+      "field": "subject",
+      "operator": "contains",
+      "value": "invoice"
+     },
+     "matched": true
+    }
+   ],
+   "rounds": [
+    0
+   ],
+   "expect": [
+    {
+     "verdict": "acts",
+     "state": true,
+     "steps": [
+      {
+       "type": "mark_read",
+       "status": "noop",
+       "reason": "already",
+       "args": {}
+      },
+      {
+       "type": "flag",
+       "status": "noop",
+       "reason": "already",
+       "args": {
+        "value": true
+       }
+      },
+      {
+       "type": "keyword",
+       "status": "noop",
+       "reason": "already",
+       "args": {
+        "keyword": "WORK",
+        "value": true
+       }
+      },
+      {
+       "type": "move",
+       "status": "noop",
+       "reason": "already",
+       "args": {
+        "folder": "INBOX"
+       }
+      },
+      {
+       "type": "flag",
+       "status": "noop",
+       "reason": "already",
+       "args": {
+        "value": true
+       }
+      }
+     ]
+    },
+    {
+     "verdict": "shadowed",
+     "state": true,
+     "shadowed_by": "already"
+    }
+   ]
+  },
+  {
+   "name": "only the first move counts and it runs last",
+   "flags": [],
+   "templates": {},
+   "rules": [
+    {
+     "name": "twice",
+     "locations": [
+      {
+       "account_id": "6f1c1d0e-5a52-4f6c-9a4e-0f7a6b2f3a11"
+      }
+     ],
+     "when": {
+      "type": "text",
+      "field": "subject",
+      "operator": "contains",
+      "value": "invoice"
+     },
+     "actions": [
+      {
+       "type": "move",
+       "folder": "A"
+      },
+      {
+       "type": "mark_read"
+      },
+      {
+       "type": "move",
+       "folder": "B"
+      }
+     ]
+    }
+   ],
+   "covered": [
+    true
+   ],
+   "leaves": [
+    {
+     "leaf": {
+      "type": "text",
+      "field": "subject",
+      "operator": "contains",
+      "value": "invoice"
+     },
+     "matched": true
+    }
+   ],
+   "rounds": [
+    0
+   ],
+   "expect": [
+    {
+     "verdict": "acts",
+     "state": true,
+     "steps": [
+      {
+       "type": "mark_read",
+       "status": "planned",
+       "reason": null,
+       "args": {}
+      },
+      {
+       "type": "move",
+       "status": "skipped",
+       "reason": "superseded",
+       "args": {
+        "folder": "B"
+       }
+      },
+      {
+       "type": "move",
+       "status": "planned",
+       "reason": null,
+       "args": {
+        "folder": "A"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "the same folder of another account is a move, of the own account is not",
+   "flags": [],
+   "templates": {},
+   "rules": [
+    {
+     "name": "elsewhere",
+     "locations": [
+      {
+       "account_id": "6f1c1d0e-5a52-4f6c-9a4e-0f7a6b2f3a11"
+      }
+     ],
+     "when": {
+      "type": "text",
+      "field": "subject",
+      "operator": "contains",
+      "value": "invoice"
+     },
+     "actions": [
+      {
+       "type": "move",
+       "folder": "INBOX",
+       "account_id": "0b0b0b0b-1111-4222-8333-444444444444"
+      }
+     ]
+    }
+   ],
+   "covered": [
+    true
+   ],
+   "leaves": [
+    {
+     "leaf": {
+      "type": "text",
+      "field": "subject",
+      "operator": "contains",
+      "value": "invoice"
+     },
+     "matched": true
+    }
+   ],
+   "rounds": [
+    0
+   ],
+   "expect": [
+    {
+     "verdict": "acts",
+     "state": true,
+     "steps": [
+      {
+       "type": "move",
+       "status": "planned",
+       "reason": null,
+       "args": {
+        "folder": "INBOX",
+        "account_id": "0b0b0b0b-1111-4222-8333-444444444444"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "the own account named explicitly",
+   "flags": [],
+   "templates": {},
+   "rules": [
+    {
+     "name": "here",
+     "locations": [
+      {
+       "account_id": "6f1c1d0e-5a52-4f6c-9a4e-0f7a6b2f3a11"
+      }
+     ],
+     "when": {
+      "type": "text",
+      "field": "subject",
+      "operator": "contains",
+      "value": "invoice"
+     },
+     "actions": [
+      {
+       "type": "move",
+       "folder": "INBOX",
+       "account_id": "6f1c1d0e-5a52-4f6c-9a4e-0f7a6b2f3a11"
+      }
+     ]
+    }
+   ],
+   "covered": [
+    true
+   ],
+   "leaves": [
+    {
+     "leaf": {
+      "type": "text",
+      "field": "subject",
+      "operator": "contains",
+      "value": "invoice"
+     },
+     "matched": true
+    }
+   ],
+   "rounds": [
+    0
+   ],
+   "expect": [
+    {
+     "verdict": "acts",
+     "state": true,
+     "steps": [
+      {
+       "type": "move",
+       "status": "noop",
+       "reason": "already",
+       "args": {
+        "folder": "INBOX"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "removing flags and keywords",
+   "flags": [
+    "\\Flagged",
+    "\\Seen",
+    "work"
+   ],
+   "templates": {},
+   "rules": [
+    {
+     "name": "undo",
+     "locations": [
+      {
+       "account_id": "6f1c1d0e-5a52-4f6c-9a4e-0f7a6b2f3a11"
+      }
+     ],
+     "when": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "work"
+     },
+     "actions": [
+      {
+       "type": "mark_unread"
+      },
+      {
+       "type": "flag",
+       "value": false
+      },
+      {
+       "type": "keyword",
+       "keyword": "Work",
+       "value": false
+      },
+      {
+       "type": "keyword",
+       "keyword": "done",
+       "value": true
+      }
+     ]
+    },
+    {
+     "name": "after",
+     "locations": [
+      {
+       "account_id": "6f1c1d0e-5a52-4f6c-9a4e-0f7a6b2f3a11"
+      }
+     ],
+     "when": {
+      "type": "all",
+      "conditions": [
+       {
+        "type": "bool",
+        "field": "seen",
+        "value": false
+       },
+       {
+        "type": "text",
+        "field": "keywords",
+        "operator": "equals",
+        "value": "done"
+       }
+      ]
+     },
+     "actions": [
+      {
+       "type": "mark_read"
+      }
+     ]
+    }
+   ],
+   "covered": [
+    true,
+    true
+   ],
+   "leaves": [
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "work"
+     },
+     "matched": true
+    },
+    {
+     "leaf": {
+      "type": "bool",
+      "field": "seen",
+      "value": false
+     },
+     "matched": false
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "done"
+     },
+     "matched": false
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "work"
+     },
+     "matched": false,
+     "flags": [
+      "done"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "bool",
+      "field": "seen",
+      "value": false
+     },
+     "matched": true,
+     "flags": [
+      "done"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "done"
+     },
+     "matched": true,
+     "flags": [
+      "done"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "work"
+     },
+     "matched": false,
+     "flags": [
+      "\\Seen",
+      "done"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "bool",
+      "field": "seen",
+      "value": false
+     },
+     "matched": false,
+     "flags": [
+      "\\Seen",
+      "done"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "done"
+     },
+     "matched": true,
+     "flags": [
+      "\\Seen",
+      "done"
+     ]
+    }
+   ],
+   "rounds": [
+    0,
+    1
+   ],
+   "expect": [
+    {
+     "verdict": "acts",
+     "state": true,
+     "steps": [
+      {
+       "type": "mark_unread",
+       "status": "planned",
+       "reason": null,
+       "args": {}
+      },
+      {
+       "type": "flag",
+       "status": "planned",
+       "reason": null,
+       "args": {
+        "value": false
+       }
+      },
+      {
+       "type": "keyword",
+       "status": "planned",
+       "reason": null,
+       "args": {
+        "keyword": "Work",
+        "value": false
+       }
+      },
+      {
+       "type": "keyword",
+       "status": "planned",
+       "reason": null,
+       "args": {
+        "keyword": "done",
+        "value": true
+       }
+      }
+     ]
+    },
+    {
+     "verdict": "acts",
+     "state": false,
+     "steps": [
+      {
+       "type": "mark_read",
+       "status": "planned",
+       "reason": null,
+       "args": {}
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "read then unread ends unread",
+   "flags": [],
+   "templates": {},
+   "rules": [
+    {
+     "name": "flip",
+     "locations": [
+      {
+       "account_id": "6f1c1d0e-5a52-4f6c-9a4e-0f7a6b2f3a11"
+      }
+     ],
+     "when": {
+      "type": "text",
+      "field": "subject",
+      "operator": "contains",
+      "value": "invoice"
+     },
+     "actions": [
+      {
+       "type": "mark_read"
+      },
+      {
+       "type": "mark_unread"
+      }
+     ]
+    }
+   ],
+   "covered": [
+    true
+   ],
+   "leaves": [
+    {
+     "leaf": {
+      "type": "text",
+      "field": "subject",
+      "operator": "contains",
+      "value": "invoice"
+     },
+     "matched": true
+    }
+   ],
+   "rounds": [
+    0
+   ],
+   "expect": [
+    {
+     "verdict": "acts",
+     "state": true,
+     "steps": [
+      {
+       "type": "mark_read",
+       "status": "planned",
+       "reason": null,
+       "args": {}
+      },
+      {
+       "type": "mark_unread",
+       "status": "planned",
+       "reason": null,
+       "args": {}
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "a rule without actions wins and does nothing",
+   "flags": [],
+   "templates": {},
+   "rules": [
+    {
+     "name": "quiet",
+     "locations": [
+      {
+       "account_id": "6f1c1d0e-5a52-4f6c-9a4e-0f7a6b2f3a11"
+      }
+     ],
+     "when": {
+      "type": "text",
+      "field": "subject",
+      "operator": "contains",
+      "value": "invoice"
+     },
+     "actions": []
+    },
+    {
+     "name": "loud",
+     "locations": [
+      {
+       "account_id": "6f1c1d0e-5a52-4f6c-9a4e-0f7a6b2f3a11"
+      }
+     ],
+     "when": {
+      "type": "text",
+      "field": "subject",
+      "operator": "contains",
+      "value": "invoice"
+     },
+     "actions": [
+      {
+       "type": "flag"
+      }
+     ]
+    }
+   ],
+   "covered": [
+    true,
+    true
+   ],
+   "leaves": [
+    {
+     "leaf": {
+      "type": "text",
+      "field": "subject",
+      "operator": "contains",
+      "value": "invoice"
+     },
+     "matched": true
+    }
+   ],
+   "rounds": [
+    0
+   ],
+   "expect": [
+    {
+     "verdict": "acts",
+     "state": true,
+     "steps": []
+    },
+    {
+     "verdict": "shadowed",
+     "state": true,
+     "shadowed_by": "quiet"
+    }
+   ]
+  },
+  {
+   "name": "disabled and not covered rules never act",
+   "flags": [],
+   "templates": {},
+   "rules": [
+    {
+     "name": "off",
+     "locations": [
+      {
+       "account_id": "6f1c1d0e-5a52-4f6c-9a4e-0f7a6b2f3a11"
+      }
+     ],
+     "when": {
+      "type": "text",
+      "field": "subject",
+      "operator": "contains",
+      "value": "invoice"
+     },
+     "actions": [
+      {
+       "type": "flag"
+      }
+     ],
+     "enabled": false
+    },
+    {
+     "name": "elsewhere",
+     "locations": [
+      {
+       "account_id": "6f1c1d0e-5a52-4f6c-9a4e-0f7a6b2f3a11",
+       "folder": "Sent"
+      }
+     ],
+     "when": {
+      "type": "text",
+      "field": "subject",
+      "operator": "contains",
+      "value": "invoice"
+     },
+     "actions": [
+      {
+       "type": "flag"
+      }
+     ]
+    },
+    {
+     "name": "other account",
+     "locations": [
+      {
+       "account_id": "0b0b0b0b-1111-4222-8333-444444444444"
+      }
+     ],
+     "when": {
+      "type": "text",
+      "field": "subject",
+      "operator": "contains",
+      "value": "newsletter"
+     },
+     "actions": [
+      {
+       "type": "flag"
+      }
+     ]
+    },
+    {
+     "name": "on",
+     "locations": [
+      {
+       "account_id": "6f1c1d0e-5a52-4f6c-9a4e-0f7a6b2f3a11"
+      }
+     ],
+     "when": {
+      "type": "text",
+      "field": "subject",
+      "operator": "contains",
+      "value": "invoice"
+     },
+     "actions": [
+      {
+       "type": "flag"
+      }
+     ],
+     "enabled": true
+    }
+   ],
+   "covered": [
+    true,
+    false,
+    false,
+    true
+   ],
+   "leaves": [
+    {
+     "leaf": {
+      "type": "text",
+      "field": "subject",
+      "operator": "contains",
+      "value": "invoice"
+     },
+     "matched": true
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "subject",
+      "operator": "contains",
+      "value": "newsletter"
+     },
+     "matched": false
+    }
+   ],
+   "rounds": [
+    3
+   ],
+   "expect": [
+    {
+     "verdict": "disabled",
+     "state": true
+    },
+    {
+     "verdict": "not_covered",
+     "state": true
+    },
+    {
+     "verdict": "not_covered",
+     "state": false
+    },
+    {
+     "verdict": "acts",
+     "state": true,
+     "steps": [
+      {
+       "type": "flag",
+       "status": "planned",
+       "reason": null,
+       "args": {
+        "value": true
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "templates with variables, defaults and nesting",
+   "flags": [],
+   "templates": {
+    "inner": {
+     "type": "template",
+     "defaults": {
+      "word": "nothing",
+      "op": "contains"
+     },
+     "content": {
+      "type": "text",
+      "field": "subject",
+      "operator": {
+       "var": "op"
+      },
+      "value": {
+       "var": "word"
+      }
+     }
+    },
+    "outer": {
+     "type": "template",
+     "defaults": {},
+     "content": {
+      "type": "all",
+      "conditions": [
+       {
+        "type": "template",
+        "ref": "inner",
+        "variables": {
+         "word": {
+          "var": "term"
+         }
+        }
+       },
+       {
+        "type": "date",
+        "field": "date_received",
+        "operator": "lt",
+        "value": {
+         "value": {
+          "var": "age"
+         },
+         "relative": true
+        }
+       }
+      ]
+     }
+    }
+   },
+   "rules": [
+    {
+     "name": "defaults",
+     "locations": [
+      {
+       "account_id": "6f1c1d0e-5a52-4f6c-9a4e-0f7a6b2f3a11"
+      }
+     ],
+     "when": {
+      "type": "template",
+      "ref": "inner",
+      "variables": {}
+     },
+     "actions": [
+      {
+       "type": "flag"
+      }
+     ]
+    },
+    {
+     "name": "nested",
+     "locations": [
+      {
+       "account_id": "6f1c1d0e-5a52-4f6c-9a4e-0f7a6b2f3a11"
+      }
+     ],
+     "when": {
+      "type": "template",
+      "ref": "outer",
+      "variables": {
+       "term": "invoice",
+       "age": "7d"
+      }
+     },
+     "actions": [
+      {
+       "type": "flag"
+      }
+     ]
+    }
+   ],
+   "covered": [
+    true,
+    true
+   ],
+   "leaves": [
+    {
+     "leaf": {
+      "type": "text",
+      "field": "subject",
+      "operator": "contains",
+      "value": "nothing"
+     },
+     "matched": false
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "subject",
+      "operator": "contains",
+      "value": "invoice"
+     },
+     "matched": true
+    },
+    {
+     "leaf": {
+      "type": "date",
+      "field": "date_received",
+      "operator": "lt",
+      "value": {
+       "value": "7d",
+       "relative": true
+      }
+     },
+     "matched": true
+    }
+   ],
+   "rounds": [
+    1
+   ],
+   "expect": [
+    {
+     "verdict": "no_match",
+     "state": false
+    },
+    {
+     "verdict": "acts",
+     "state": true,
+     "steps": [
+      {
+       "type": "flag",
+       "status": "planned",
+       "reason": null,
+       "args": {
+        "value": true
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "other leaf types, and a missing field is false",
+   "flags": [],
+   "templates": {},
+   "rules": [
+    {
+     "name": "kinds",
+     "locations": [
+      {
+       "account_id": "6f1c1d0e-5a52-4f6c-9a4e-0f7a6b2f3a11"
+      }
+     ],
+     "when": {
+      "type": "all",
+      "conditions": [
+       {
+        "type": "address",
+        "field": "from",
+        "part": "domain",
+        "operator": "equals",
+        "value": "shop.example"
+       },
+       {
+        "type": "number",
+        "field": "size",
+        "operator": "gt",
+        "value": 100
+       },
+       {
+        "type": "presence",
+        "field": "list_id",
+        "value": false
+       },
+       {
+        "type": "header",
+        "name": "X-Kind",
+        "operator": "equals",
+        "value": "bill"
+       }
+      ]
+     },
+     "actions": [
+      {
+       "type": "flag"
+      }
+     ]
+    },
+    {
+     "name": "missing",
+     "locations": [
+      {
+       "account_id": "6f1c1d0e-5a52-4f6c-9a4e-0f7a6b2f3a11"
+      }
+     ],
+     "when": {
+      "type": "text",
+      "field": "list_id",
+      "operator": "equals",
+      "value": "x"
+     },
+     "actions": [
+      {
+       "type": "flag"
+      }
+     ]
+    }
+   ],
+   "covered": [
+    true,
+    true
+   ],
+   "leaves": [
+    {
+     "leaf": {
+      "type": "address",
+      "field": "from",
+      "part": "domain",
+      "operator": "equals",
+      "value": "shop.example"
+     },
+     "matched": true
+    },
+    {
+     "leaf": {
+      "type": "number",
+      "field": "size",
+      "operator": "gt",
+      "value": 100
+     },
+     "matched": true
+    },
+    {
+     "leaf": {
+      "type": "presence",
+      "field": "list_id",
+      "value": false
+     },
+     "matched": true
+    },
+    {
+     "leaf": {
+      "type": "header",
+      "name": "X-Kind",
+      "operator": "equals",
+      "value": "bill"
+     },
+     "matched": true
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "list_id",
+      "operator": "equals",
+      "value": "x"
+     },
+     "matched": false
+    }
+   ],
+   "rounds": [
+    0
+   ],
+   "expect": [
+    {
+     "verdict": "acts",
+     "state": true,
+     "steps": [
+      {
+       "type": "flag",
+       "status": "planned",
+       "reason": null,
+       "args": {
+        "value": true
+       }
+      }
+     ]
+    },
+    {
+     "verdict": "no_match",
+     "state": false
+    }
+   ]
+  },
+  {
+   "name": "at most ten rounds",
+   "flags": [],
+   "templates": {},
+   "rules": [
+    {
+     "name": "r0",
+     "locations": [
+      {
+       "account_id": "6f1c1d0e-5a52-4f6c-9a4e-0f7a6b2f3a11"
+      }
+     ],
+     "when": {
+      "type": "all",
+      "conditions": [
+       {
+        "type": "not",
+        "condition": {
+         "type": "text",
+         "field": "keywords",
+         "operator": "equals",
+         "value": "k0"
+        }
+       }
+      ]
+     },
+     "actions": [
+      {
+       "type": "keyword",
+       "keyword": "k0",
+       "value": true
+      }
+     ]
+    },
+    {
+     "name": "r1",
+     "locations": [
+      {
+       "account_id": "6f1c1d0e-5a52-4f6c-9a4e-0f7a6b2f3a11"
+      }
+     ],
+     "when": {
+      "type": "all",
+      "conditions": [
+       {
+        "type": "not",
+        "condition": {
+         "type": "text",
+         "field": "keywords",
+         "operator": "equals",
+         "value": "k1"
+        }
+       },
+       {
+        "type": "text",
+        "field": "keywords",
+        "operator": "equals",
+        "value": "k0"
+       }
+      ]
+     },
+     "actions": [
+      {
+       "type": "keyword",
+       "keyword": "k1",
+       "value": true
+      }
+     ]
+    },
+    {
+     "name": "r2",
+     "locations": [
+      {
+       "account_id": "6f1c1d0e-5a52-4f6c-9a4e-0f7a6b2f3a11"
+      }
+     ],
+     "when": {
+      "type": "all",
+      "conditions": [
+       {
+        "type": "not",
+        "condition": {
+         "type": "text",
+         "field": "keywords",
+         "operator": "equals",
+         "value": "k2"
+        }
+       },
+       {
+        "type": "text",
+        "field": "keywords",
+        "operator": "equals",
+        "value": "k1"
+       }
+      ]
+     },
+     "actions": [
+      {
+       "type": "keyword",
+       "keyword": "k2",
+       "value": true
+      }
+     ]
+    },
+    {
+     "name": "r3",
+     "locations": [
+      {
+       "account_id": "6f1c1d0e-5a52-4f6c-9a4e-0f7a6b2f3a11"
+      }
+     ],
+     "when": {
+      "type": "all",
+      "conditions": [
+       {
+        "type": "not",
+        "condition": {
+         "type": "text",
+         "field": "keywords",
+         "operator": "equals",
+         "value": "k3"
+        }
+       },
+       {
+        "type": "text",
+        "field": "keywords",
+        "operator": "equals",
+        "value": "k2"
+       }
+      ]
+     },
+     "actions": [
+      {
+       "type": "keyword",
+       "keyword": "k3",
+       "value": true
+      }
+     ]
+    },
+    {
+     "name": "r4",
+     "locations": [
+      {
+       "account_id": "6f1c1d0e-5a52-4f6c-9a4e-0f7a6b2f3a11"
+      }
+     ],
+     "when": {
+      "type": "all",
+      "conditions": [
+       {
+        "type": "not",
+        "condition": {
+         "type": "text",
+         "field": "keywords",
+         "operator": "equals",
+         "value": "k4"
+        }
+       },
+       {
+        "type": "text",
+        "field": "keywords",
+        "operator": "equals",
+        "value": "k3"
+       }
+      ]
+     },
+     "actions": [
+      {
+       "type": "keyword",
+       "keyword": "k4",
+       "value": true
+      }
+     ]
+    },
+    {
+     "name": "r5",
+     "locations": [
+      {
+       "account_id": "6f1c1d0e-5a52-4f6c-9a4e-0f7a6b2f3a11"
+      }
+     ],
+     "when": {
+      "type": "all",
+      "conditions": [
+       {
+        "type": "not",
+        "condition": {
+         "type": "text",
+         "field": "keywords",
+         "operator": "equals",
+         "value": "k5"
+        }
+       },
+       {
+        "type": "text",
+        "field": "keywords",
+        "operator": "equals",
+        "value": "k4"
+       }
+      ]
+     },
+     "actions": [
+      {
+       "type": "keyword",
+       "keyword": "k5",
+       "value": true
+      }
+     ]
+    },
+    {
+     "name": "r6",
+     "locations": [
+      {
+       "account_id": "6f1c1d0e-5a52-4f6c-9a4e-0f7a6b2f3a11"
+      }
+     ],
+     "when": {
+      "type": "all",
+      "conditions": [
+       {
+        "type": "not",
+        "condition": {
+         "type": "text",
+         "field": "keywords",
+         "operator": "equals",
+         "value": "k6"
+        }
+       },
+       {
+        "type": "text",
+        "field": "keywords",
+        "operator": "equals",
+        "value": "k5"
+       }
+      ]
+     },
+     "actions": [
+      {
+       "type": "keyword",
+       "keyword": "k6",
+       "value": true
+      }
+     ]
+    },
+    {
+     "name": "r7",
+     "locations": [
+      {
+       "account_id": "6f1c1d0e-5a52-4f6c-9a4e-0f7a6b2f3a11"
+      }
+     ],
+     "when": {
+      "type": "all",
+      "conditions": [
+       {
+        "type": "not",
+        "condition": {
+         "type": "text",
+         "field": "keywords",
+         "operator": "equals",
+         "value": "k7"
+        }
+       },
+       {
+        "type": "text",
+        "field": "keywords",
+        "operator": "equals",
+        "value": "k6"
+       }
+      ]
+     },
+     "actions": [
+      {
+       "type": "keyword",
+       "keyword": "k7",
+       "value": true
+      }
+     ]
+    },
+    {
+     "name": "r8",
+     "locations": [
+      {
+       "account_id": "6f1c1d0e-5a52-4f6c-9a4e-0f7a6b2f3a11"
+      }
+     ],
+     "when": {
+      "type": "all",
+      "conditions": [
+       {
+        "type": "not",
+        "condition": {
+         "type": "text",
+         "field": "keywords",
+         "operator": "equals",
+         "value": "k8"
+        }
+       },
+       {
+        "type": "text",
+        "field": "keywords",
+        "operator": "equals",
+        "value": "k7"
+       }
+      ]
+     },
+     "actions": [
+      {
+       "type": "keyword",
+       "keyword": "k8",
+       "value": true
+      }
+     ]
+    },
+    {
+     "name": "r9",
+     "locations": [
+      {
+       "account_id": "6f1c1d0e-5a52-4f6c-9a4e-0f7a6b2f3a11"
+      }
+     ],
+     "when": {
+      "type": "all",
+      "conditions": [
+       {
+        "type": "not",
+        "condition": {
+         "type": "text",
+         "field": "keywords",
+         "operator": "equals",
+         "value": "k9"
+        }
+       },
+       {
+        "type": "text",
+        "field": "keywords",
+        "operator": "equals",
+        "value": "k8"
+       }
+      ]
+     },
+     "actions": [
+      {
+       "type": "keyword",
+       "keyword": "k9",
+       "value": true
+      }
+     ]
+    },
+    {
+     "name": "r10",
+     "locations": [
+      {
+       "account_id": "6f1c1d0e-5a52-4f6c-9a4e-0f7a6b2f3a11"
+      }
+     ],
+     "when": {
+      "type": "all",
+      "conditions": [
+       {
+        "type": "not",
+        "condition": {
+         "type": "text",
+         "field": "keywords",
+         "operator": "equals",
+         "value": "k10"
+        }
+       },
+       {
+        "type": "text",
+        "field": "keywords",
+        "operator": "equals",
+        "value": "k9"
+       }
+      ]
+     },
+     "actions": [
+      {
+       "type": "keyword",
+       "keyword": "k10",
+       "value": true
+      }
+     ]
+    }
+   ],
+   "covered": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "leaves": [
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k0"
+     },
+     "matched": false,
+     "flags": []
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k1"
+     },
+     "matched": false,
+     "flags": []
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k2"
+     },
+     "matched": false,
+     "flags": []
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k3"
+     },
+     "matched": false,
+     "flags": []
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k4"
+     },
+     "matched": false,
+     "flags": []
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k5"
+     },
+     "matched": false,
+     "flags": []
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k6"
+     },
+     "matched": false,
+     "flags": []
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k7"
+     },
+     "matched": false,
+     "flags": []
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k8"
+     },
+     "matched": false,
+     "flags": []
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k9"
+     },
+     "matched": false,
+     "flags": []
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k10"
+     },
+     "matched": false,
+     "flags": []
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k0"
+     },
+     "matched": true,
+     "flags": [
+      "k0"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k1"
+     },
+     "matched": false,
+     "flags": [
+      "k0"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k2"
+     },
+     "matched": false,
+     "flags": [
+      "k0"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k3"
+     },
+     "matched": false,
+     "flags": [
+      "k0"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k4"
+     },
+     "matched": false,
+     "flags": [
+      "k0"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k5"
+     },
+     "matched": false,
+     "flags": [
+      "k0"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k6"
+     },
+     "matched": false,
+     "flags": [
+      "k0"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k7"
+     },
+     "matched": false,
+     "flags": [
+      "k0"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k8"
+     },
+     "matched": false,
+     "flags": [
+      "k0"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k9"
+     },
+     "matched": false,
+     "flags": [
+      "k0"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k10"
+     },
+     "matched": false,
+     "flags": [
+      "k0"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k0"
+     },
+     "matched": true,
+     "flags": [
+      "k0",
+      "k1"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k1"
+     },
+     "matched": true,
+     "flags": [
+      "k0",
+      "k1"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k2"
+     },
+     "matched": false,
+     "flags": [
+      "k0",
+      "k1"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k3"
+     },
+     "matched": false,
+     "flags": [
+      "k0",
+      "k1"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k4"
+     },
+     "matched": false,
+     "flags": [
+      "k0",
+      "k1"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k5"
+     },
+     "matched": false,
+     "flags": [
+      "k0",
+      "k1"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k6"
+     },
+     "matched": false,
+     "flags": [
+      "k0",
+      "k1"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k7"
+     },
+     "matched": false,
+     "flags": [
+      "k0",
+      "k1"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k8"
+     },
+     "matched": false,
+     "flags": [
+      "k0",
+      "k1"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k9"
+     },
+     "matched": false,
+     "flags": [
+      "k0",
+      "k1"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k10"
+     },
+     "matched": false,
+     "flags": [
+      "k0",
+      "k1"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k0"
+     },
+     "matched": true,
+     "flags": [
+      "k0",
+      "k1",
+      "k2"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k1"
+     },
+     "matched": true,
+     "flags": [
+      "k0",
+      "k1",
+      "k2"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k2"
+     },
+     "matched": true,
+     "flags": [
+      "k0",
+      "k1",
+      "k2"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k3"
+     },
+     "matched": false,
+     "flags": [
+      "k0",
+      "k1",
+      "k2"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k4"
+     },
+     "matched": false,
+     "flags": [
+      "k0",
+      "k1",
+      "k2"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k5"
+     },
+     "matched": false,
+     "flags": [
+      "k0",
+      "k1",
+      "k2"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k6"
+     },
+     "matched": false,
+     "flags": [
+      "k0",
+      "k1",
+      "k2"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k7"
+     },
+     "matched": false,
+     "flags": [
+      "k0",
+      "k1",
+      "k2"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k8"
+     },
+     "matched": false,
+     "flags": [
+      "k0",
+      "k1",
+      "k2"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k9"
+     },
+     "matched": false,
+     "flags": [
+      "k0",
+      "k1",
+      "k2"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k10"
+     },
+     "matched": false,
+     "flags": [
+      "k0",
+      "k1",
+      "k2"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k0"
+     },
+     "matched": true,
+     "flags": [
+      "k0",
+      "k1",
+      "k2",
+      "k3"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k1"
+     },
+     "matched": true,
+     "flags": [
+      "k0",
+      "k1",
+      "k2",
+      "k3"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k2"
+     },
+     "matched": true,
+     "flags": [
+      "k0",
+      "k1",
+      "k2",
+      "k3"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k3"
+     },
+     "matched": true,
+     "flags": [
+      "k0",
+      "k1",
+      "k2",
+      "k3"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k4"
+     },
+     "matched": false,
+     "flags": [
+      "k0",
+      "k1",
+      "k2",
+      "k3"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k5"
+     },
+     "matched": false,
+     "flags": [
+      "k0",
+      "k1",
+      "k2",
+      "k3"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k6"
+     },
+     "matched": false,
+     "flags": [
+      "k0",
+      "k1",
+      "k2",
+      "k3"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k7"
+     },
+     "matched": false,
+     "flags": [
+      "k0",
+      "k1",
+      "k2",
+      "k3"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k8"
+     },
+     "matched": false,
+     "flags": [
+      "k0",
+      "k1",
+      "k2",
+      "k3"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k9"
+     },
+     "matched": false,
+     "flags": [
+      "k0",
+      "k1",
+      "k2",
+      "k3"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k10"
+     },
+     "matched": false,
+     "flags": [
+      "k0",
+      "k1",
+      "k2",
+      "k3"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k0"
+     },
+     "matched": true,
+     "flags": [
+      "k0",
+      "k1",
+      "k2",
+      "k3",
+      "k4"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k1"
+     },
+     "matched": true,
+     "flags": [
+      "k0",
+      "k1",
+      "k2",
+      "k3",
+      "k4"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k2"
+     },
+     "matched": true,
+     "flags": [
+      "k0",
+      "k1",
+      "k2",
+      "k3",
+      "k4"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k3"
+     },
+     "matched": true,
+     "flags": [
+      "k0",
+      "k1",
+      "k2",
+      "k3",
+      "k4"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k4"
+     },
+     "matched": true,
+     "flags": [
+      "k0",
+      "k1",
+      "k2",
+      "k3",
+      "k4"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k5"
+     },
+     "matched": false,
+     "flags": [
+      "k0",
+      "k1",
+      "k2",
+      "k3",
+      "k4"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k6"
+     },
+     "matched": false,
+     "flags": [
+      "k0",
+      "k1",
+      "k2",
+      "k3",
+      "k4"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k7"
+     },
+     "matched": false,
+     "flags": [
+      "k0",
+      "k1",
+      "k2",
+      "k3",
+      "k4"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k8"
+     },
+     "matched": false,
+     "flags": [
+      "k0",
+      "k1",
+      "k2",
+      "k3",
+      "k4"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k9"
+     },
+     "matched": false,
+     "flags": [
+      "k0",
+      "k1",
+      "k2",
+      "k3",
+      "k4"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k10"
+     },
+     "matched": false,
+     "flags": [
+      "k0",
+      "k1",
+      "k2",
+      "k3",
+      "k4"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k0"
+     },
+     "matched": true,
+     "flags": [
+      "k0",
+      "k1",
+      "k2",
+      "k3",
+      "k4",
+      "k5"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k1"
+     },
+     "matched": true,
+     "flags": [
+      "k0",
+      "k1",
+      "k2",
+      "k3",
+      "k4",
+      "k5"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k2"
+     },
+     "matched": true,
+     "flags": [
+      "k0",
+      "k1",
+      "k2",
+      "k3",
+      "k4",
+      "k5"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k3"
+     },
+     "matched": true,
+     "flags": [
+      "k0",
+      "k1",
+      "k2",
+      "k3",
+      "k4",
+      "k5"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k4"
+     },
+     "matched": true,
+     "flags": [
+      "k0",
+      "k1",
+      "k2",
+      "k3",
+      "k4",
+      "k5"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k5"
+     },
+     "matched": true,
+     "flags": [
+      "k0",
+      "k1",
+      "k2",
+      "k3",
+      "k4",
+      "k5"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k6"
+     },
+     "matched": false,
+     "flags": [
+      "k0",
+      "k1",
+      "k2",
+      "k3",
+      "k4",
+      "k5"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k7"
+     },
+     "matched": false,
+     "flags": [
+      "k0",
+      "k1",
+      "k2",
+      "k3",
+      "k4",
+      "k5"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k8"
+     },
+     "matched": false,
+     "flags": [
+      "k0",
+      "k1",
+      "k2",
+      "k3",
+      "k4",
+      "k5"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k9"
+     },
+     "matched": false,
+     "flags": [
+      "k0",
+      "k1",
+      "k2",
+      "k3",
+      "k4",
+      "k5"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k10"
+     },
+     "matched": false,
+     "flags": [
+      "k0",
+      "k1",
+      "k2",
+      "k3",
+      "k4",
+      "k5"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k0"
+     },
+     "matched": true,
+     "flags": [
+      "k0",
+      "k1",
+      "k2",
+      "k3",
+      "k4",
+      "k5",
+      "k6"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k1"
+     },
+     "matched": true,
+     "flags": [
+      "k0",
+      "k1",
+      "k2",
+      "k3",
+      "k4",
+      "k5",
+      "k6"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k2"
+     },
+     "matched": true,
+     "flags": [
+      "k0",
+      "k1",
+      "k2",
+      "k3",
+      "k4",
+      "k5",
+      "k6"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k3"
+     },
+     "matched": true,
+     "flags": [
+      "k0",
+      "k1",
+      "k2",
+      "k3",
+      "k4",
+      "k5",
+      "k6"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k4"
+     },
+     "matched": true,
+     "flags": [
+      "k0",
+      "k1",
+      "k2",
+      "k3",
+      "k4",
+      "k5",
+      "k6"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k5"
+     },
+     "matched": true,
+     "flags": [
+      "k0",
+      "k1",
+      "k2",
+      "k3",
+      "k4",
+      "k5",
+      "k6"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k6"
+     },
+     "matched": true,
+     "flags": [
+      "k0",
+      "k1",
+      "k2",
+      "k3",
+      "k4",
+      "k5",
+      "k6"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k7"
+     },
+     "matched": false,
+     "flags": [
+      "k0",
+      "k1",
+      "k2",
+      "k3",
+      "k4",
+      "k5",
+      "k6"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k8"
+     },
+     "matched": false,
+     "flags": [
+      "k0",
+      "k1",
+      "k2",
+      "k3",
+      "k4",
+      "k5",
+      "k6"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k9"
+     },
+     "matched": false,
+     "flags": [
+      "k0",
+      "k1",
+      "k2",
+      "k3",
+      "k4",
+      "k5",
+      "k6"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k10"
+     },
+     "matched": false,
+     "flags": [
+      "k0",
+      "k1",
+      "k2",
+      "k3",
+      "k4",
+      "k5",
+      "k6"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k0"
+     },
+     "matched": true,
+     "flags": [
+      "k0",
+      "k1",
+      "k2",
+      "k3",
+      "k4",
+      "k5",
+      "k6",
+      "k7"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k1"
+     },
+     "matched": true,
+     "flags": [
+      "k0",
+      "k1",
+      "k2",
+      "k3",
+      "k4",
+      "k5",
+      "k6",
+      "k7"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k2"
+     },
+     "matched": true,
+     "flags": [
+      "k0",
+      "k1",
+      "k2",
+      "k3",
+      "k4",
+      "k5",
+      "k6",
+      "k7"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k3"
+     },
+     "matched": true,
+     "flags": [
+      "k0",
+      "k1",
+      "k2",
+      "k3",
+      "k4",
+      "k5",
+      "k6",
+      "k7"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k4"
+     },
+     "matched": true,
+     "flags": [
+      "k0",
+      "k1",
+      "k2",
+      "k3",
+      "k4",
+      "k5",
+      "k6",
+      "k7"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k5"
+     },
+     "matched": true,
+     "flags": [
+      "k0",
+      "k1",
+      "k2",
+      "k3",
+      "k4",
+      "k5",
+      "k6",
+      "k7"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k6"
+     },
+     "matched": true,
+     "flags": [
+      "k0",
+      "k1",
+      "k2",
+      "k3",
+      "k4",
+      "k5",
+      "k6",
+      "k7"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k7"
+     },
+     "matched": true,
+     "flags": [
+      "k0",
+      "k1",
+      "k2",
+      "k3",
+      "k4",
+      "k5",
+      "k6",
+      "k7"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k8"
+     },
+     "matched": false,
+     "flags": [
+      "k0",
+      "k1",
+      "k2",
+      "k3",
+      "k4",
+      "k5",
+      "k6",
+      "k7"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k9"
+     },
+     "matched": false,
+     "flags": [
+      "k0",
+      "k1",
+      "k2",
+      "k3",
+      "k4",
+      "k5",
+      "k6",
+      "k7"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k10"
+     },
+     "matched": false,
+     "flags": [
+      "k0",
+      "k1",
+      "k2",
+      "k3",
+      "k4",
+      "k5",
+      "k6",
+      "k7"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k0"
+     },
+     "matched": true,
+     "flags": [
+      "k0",
+      "k1",
+      "k2",
+      "k3",
+      "k4",
+      "k5",
+      "k6",
+      "k7",
+      "k8"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k1"
+     },
+     "matched": true,
+     "flags": [
+      "k0",
+      "k1",
+      "k2",
+      "k3",
+      "k4",
+      "k5",
+      "k6",
+      "k7",
+      "k8"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k2"
+     },
+     "matched": true,
+     "flags": [
+      "k0",
+      "k1",
+      "k2",
+      "k3",
+      "k4",
+      "k5",
+      "k6",
+      "k7",
+      "k8"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k3"
+     },
+     "matched": true,
+     "flags": [
+      "k0",
+      "k1",
+      "k2",
+      "k3",
+      "k4",
+      "k5",
+      "k6",
+      "k7",
+      "k8"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k4"
+     },
+     "matched": true,
+     "flags": [
+      "k0",
+      "k1",
+      "k2",
+      "k3",
+      "k4",
+      "k5",
+      "k6",
+      "k7",
+      "k8"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k5"
+     },
+     "matched": true,
+     "flags": [
+      "k0",
+      "k1",
+      "k2",
+      "k3",
+      "k4",
+      "k5",
+      "k6",
+      "k7",
+      "k8"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k6"
+     },
+     "matched": true,
+     "flags": [
+      "k0",
+      "k1",
+      "k2",
+      "k3",
+      "k4",
+      "k5",
+      "k6",
+      "k7",
+      "k8"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k7"
+     },
+     "matched": true,
+     "flags": [
+      "k0",
+      "k1",
+      "k2",
+      "k3",
+      "k4",
+      "k5",
+      "k6",
+      "k7",
+      "k8"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k8"
+     },
+     "matched": true,
+     "flags": [
+      "k0",
+      "k1",
+      "k2",
+      "k3",
+      "k4",
+      "k5",
+      "k6",
+      "k7",
+      "k8"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k9"
+     },
+     "matched": false,
+     "flags": [
+      "k0",
+      "k1",
+      "k2",
+      "k3",
+      "k4",
+      "k5",
+      "k6",
+      "k7",
+      "k8"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k10"
+     },
+     "matched": false,
+     "flags": [
+      "k0",
+      "k1",
+      "k2",
+      "k3",
+      "k4",
+      "k5",
+      "k6",
+      "k7",
+      "k8"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k0"
+     },
+     "matched": true,
+     "flags": [
+      "k0",
+      "k1",
+      "k2",
+      "k3",
+      "k4",
+      "k5",
+      "k6",
+      "k7",
+      "k8",
+      "k9"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k1"
+     },
+     "matched": true,
+     "flags": [
+      "k0",
+      "k1",
+      "k2",
+      "k3",
+      "k4",
+      "k5",
+      "k6",
+      "k7",
+      "k8",
+      "k9"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k2"
+     },
+     "matched": true,
+     "flags": [
+      "k0",
+      "k1",
+      "k2",
+      "k3",
+      "k4",
+      "k5",
+      "k6",
+      "k7",
+      "k8",
+      "k9"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k3"
+     },
+     "matched": true,
+     "flags": [
+      "k0",
+      "k1",
+      "k2",
+      "k3",
+      "k4",
+      "k5",
+      "k6",
+      "k7",
+      "k8",
+      "k9"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k4"
+     },
+     "matched": true,
+     "flags": [
+      "k0",
+      "k1",
+      "k2",
+      "k3",
+      "k4",
+      "k5",
+      "k6",
+      "k7",
+      "k8",
+      "k9"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k5"
+     },
+     "matched": true,
+     "flags": [
+      "k0",
+      "k1",
+      "k2",
+      "k3",
+      "k4",
+      "k5",
+      "k6",
+      "k7",
+      "k8",
+      "k9"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k6"
+     },
+     "matched": true,
+     "flags": [
+      "k0",
+      "k1",
+      "k2",
+      "k3",
+      "k4",
+      "k5",
+      "k6",
+      "k7",
+      "k8",
+      "k9"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k7"
+     },
+     "matched": true,
+     "flags": [
+      "k0",
+      "k1",
+      "k2",
+      "k3",
+      "k4",
+      "k5",
+      "k6",
+      "k7",
+      "k8",
+      "k9"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k8"
+     },
+     "matched": true,
+     "flags": [
+      "k0",
+      "k1",
+      "k2",
+      "k3",
+      "k4",
+      "k5",
+      "k6",
+      "k7",
+      "k8",
+      "k9"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k9"
+     },
+     "matched": true,
+     "flags": [
+      "k0",
+      "k1",
+      "k2",
+      "k3",
+      "k4",
+      "k5",
+      "k6",
+      "k7",
+      "k8",
+      "k9"
+     ]
+    },
+    {
+     "leaf": {
+      "type": "text",
+      "field": "keywords",
+      "operator": "equals",
+      "value": "k10"
+     },
+     "matched": false,
+     "flags": [
+      "k0",
+      "k1",
+      "k2",
+      "k3",
+      "k4",
+      "k5",
+      "k6",
+      "k7",
+      "k8",
+      "k9"
+     ]
+    }
+   ],
+   "rounds": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9
+   ],
+   "expect": [
+    {
+     "verdict": "acts",
+     "state": true,
+     "steps": [
+      {
+       "type": "keyword",
+       "status": "planned",
+       "reason": null,
+       "args": {
+        "keyword": "k0",
+        "value": true
+       }
+      }
+     ]
+    },
+    {
+     "verdict": "acts",
+     "state": false,
+     "steps": [
+      {
+       "type": "keyword",
+       "status": "planned",
+       "reason": null,
+       "args": {
+        "keyword": "k1",
+        "value": true
+       }
+      }
+     ]
+    },
+    {
+     "verdict": "acts",
+     "state": false,
+     "steps": [
+      {
+       "type": "keyword",
+       "status": "planned",
+       "reason": null,
+       "args": {
+        "keyword": "k2",
+        "value": true
+       }
+      }
+     ]
+    },
+    {
+     "verdict": "acts",
+     "state": false,
+     "steps": [
+      {
+       "type": "keyword",
+       "status": "planned",
+       "reason": null,
+       "args": {
+        "keyword": "k3",
+        "value": true
+       }
+      }
+     ]
+    },
+    {
+     "verdict": "acts",
+     "state": false,
+     "steps": [
+      {
+       "type": "keyword",
+       "status": "planned",
+       "reason": null,
+       "args": {
+        "keyword": "k4",
+        "value": true
+       }
+      }
+     ]
+    },
+    {
+     "verdict": "acts",
+     "state": false,
+     "steps": [
+      {
+       "type": "keyword",
+       "status": "planned",
+       "reason": null,
+       "args": {
+        "keyword": "k5",
+        "value": true
+       }
+      }
+     ]
+    },
+    {
+     "verdict": "acts",
+     "state": false,
+     "steps": [
+      {
+       "type": "keyword",
+       "status": "planned",
+       "reason": null,
+       "args": {
+        "keyword": "k6",
+        "value": true
+       }
+      }
+     ]
+    },
+    {
+     "verdict": "acts",
+     "state": false,
+     "steps": [
+      {
+       "type": "keyword",
+       "status": "planned",
+       "reason": null,
+       "args": {
+        "keyword": "k7",
+        "value": true
+       }
+      }
+     ]
+    },
+    {
+     "verdict": "acts",
+     "state": false,
+     "steps": [
+      {
+       "type": "keyword",
+       "status": "planned",
+       "reason": null,
+       "args": {
+        "keyword": "k8",
+        "value": true
+       }
+      }
+     ]
+    },
+    {
+     "verdict": "acts",
+     "state": false,
+     "steps": [
+      {
+       "type": "keyword",
+       "status": "planned",
+       "reason": null,
+       "args": {
+        "keyword": "k9",
+        "value": true
+       }
+      }
+     ]
+    },
+    {
+     "verdict": "no_match",
+     "state": false
+    }
+   ]
+  }
+ ]
+}

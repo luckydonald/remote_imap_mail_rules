@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import MailLogin from './MailLogin.vue'
 import MailView from './MailView.vue'
+import RuleCheckDialog from './RuleCheckDialog.vue'
 import RuleEditor from './RuleEditor.vue'
 import RuleList from './RuleList.vue'
 import SampleErrorView from './SampleErrorView.vue'
@@ -336,6 +337,7 @@ onBeforeUnmount(() => {
         <MailView compact @unauthorized="logOut()" @close="store.panelOpen = false" />
       </aside>
     </div>
+    <RuleCheckDialog v-if="store.checkDialog && !loginRequired" />
     <div v-if="dragging" class="drop">Drop a rules file to open it</div>
   </div>
 </template>

@@ -15,8 +15,9 @@ from ..db.engine import create_engine, create_session_factory
 from ..db.migrate import upgrade
 from ..imap.client import ConnectionFactory, connect_aioimaplib
 from ..mcp_server.server import mount_mcp
-from .api import accounts, auth, dry_run, editor, events, git, log, mail, mcp_tokens, public, sample_error, settings as settings_api, stats
+from .api import accounts, auth, check, dry_run, editor, events, git, log, mail, mcp_tokens, public, sample_error, settings as settings_api, stats
 from .auth import require_login
+from .check_cache import CheckCache
 from .git_repo import GitRepo
 from .git_service import GitService
 from .login_log import recording_factory
@@ -93,6 +94,7 @@ def create_app(
     imap_factory = recording_factory(imap_factory, session_factory)
     app.state.imap_factory = imap_factory
     app.state.imap_slots = {}  # per account, see `imap_session.connection_slot`
+    app.state.check_cache = CheckCache()
     store: RulesStore = FileRulesStore(settings.rules_path) if settings.rules_path else DatabaseRulesStore(session_factory, settings.git_dir)
     app.state.rules_store = store
     app.state.git = GitService(GitRepo(settings.git_dir, settings.git_state_dir), session_factory, settings.secret_key)
@@ -107,6 +109,7 @@ def create_app(
     app.include_router(git.router, prefix="/api/git", tags=["git"], dependencies=protected)
     app.include_router(accounts.router, prefix="/api/accounts", tags=["accounts"], dependencies=protected)
     app.include_router(mail.router, prefix="/api/mail", tags=["mail"], dependencies=protected)
+    app.include_router(check.router, prefix="/api/dry-run/check", tags=["dry-run"], dependencies=protected)
     app.include_router(dry_run.router, prefix="/api/dry-run", tags=["dry-run"], dependencies=protected)
     app.include_router(sample_error.router, prefix="/api/sample-error", tags=["sample-error"], dependencies=protected)
     app.include_router(events.router, prefix="/api/mail", tags=["mail"], dependencies=protected)

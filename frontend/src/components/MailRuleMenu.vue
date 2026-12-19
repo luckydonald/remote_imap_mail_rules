@@ -111,6 +111,14 @@ function addTo(place: { ruleIndex: number; path: number[]; index: number }): voi
       >
         Add to existing rule …
       </button>
+      <button
+        type="button"
+        role="menuitem"
+        :disabled="store.file.rules.length === 0"
+        @click="((store.checkDialog = { rule: null }), (open = false))"
+      >
+        Check rules …
+      </button>
     </div>
     <!-- Out of the scrolling panes: Safari on an iPad clips a fixed dialog to the pane that holds it. -->
     <Teleport to="body">
