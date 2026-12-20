@@ -1855,7 +1855,14 @@ button {
     gap: 8px;
     width: 100%;
     margin-bottom: 4px;
+    padding: 4px 12px;
     text-align: left;
+  }
+
+  // Only the rules that act on the mail stand out.
+  button.ghost.acts {
+    border-color: var(--ok);
+    background: color-mix(in srgb, var(--ok) 14%, transparent);
   }
 }
 

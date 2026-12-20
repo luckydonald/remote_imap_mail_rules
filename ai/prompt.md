@@ -1695,3 +1695,7 @@ If I remember right, we log movements of mail, so we can query that database for
 ❯ Conversation compacted <kbd>manual</kbd>:
 > - [Result (`11113` chars, `10.9 KB`)](output/compact/005.f464aeab-21d5-4161-a8cc-8000ae7f0ca4/result.md)
 
+❯ Fix all listed checked rules being highlighted, not only the matching one(s).
+
+❯ Fold only your own ai prompt, not the one of the other agent.
+

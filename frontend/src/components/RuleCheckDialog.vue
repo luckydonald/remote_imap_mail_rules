@@ -82,7 +82,12 @@ function openRule(index: number): void {
       </template>
       <ul v-else class="check-rules">
         <li v-for="check in checks" :key="check.index">
-          <button type="button" @click="store.checkDialog = { rule: check.index }">
+          <button
+            type="button"
+            class="ghost"
+            :class="{ acts: check.verdict === 'acts' }"
+            @click="store.checkDialog = { rule: check.index }"
+          >
             <span class="name">{{ check.name || '(unnamed)' }}</span>
             <span class="badge" :class="check.verdict ?? 'unknown'">{{
               verdictLabel(check.verdict)

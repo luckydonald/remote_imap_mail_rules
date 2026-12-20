@@ -86,3 +86,32 @@ test('checks the open mail from the mail screen and from the rule', async ({ pag
   await bar.getByRole('button', { name: 'Details' }).click()
   await expect(dialog.getByText('needs all, 1 of 2 match')).toBeVisible()
 })
+
+test('highlights only the matching rules in the list', async ({ page }) => {
+  const other = `  - name: Newsletters
+    locations:
+      - account_id: ${ACCOUNT_ID}
+    when:
+      type: text
+      field: subject
+      operator: contains
+      value: newsletter
+    actions:
+      - type: flag
+`
+  await mockServer(page, false, RULES + other)
+  await mockCheck(page)
+  await page.goto('/mail')
+  await logIn(page)
+  await page.locator('.mail-list').getByText('Subject 3').click()
+  await page.getByRole('button', { name: 'Rule ▾' }).click()
+  await page.getByRole('menuitem', { name: 'Check rules …' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Rule check' })
+  const matching = dialog.getByRole('button', { name: /Invoices\s+matches/ })
+  const failing = dialog.getByRole('button', { name: /Newsletters\s+does not match/ })
+  await expect(matching).toHaveClass(/\bacts\b/)
+  await expect(failing).not.toHaveClass(/\bacts\b/)
+  await expect(failing).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+  await expect(matching).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+  await dialog.screenshot({ path: 'test-results/rule-check-list.png' })
+})
