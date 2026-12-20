@@ -1721,3 +1721,7 @@ The setting would also allow you to toggle each of those folders's connection be
 
 ❯ Use our placement/commit of our ai prompt, instead of `mane` one's.
 
+❯ Uh the plan at ai/plans is not commited to mane?
+
+❯ yeah fix the numbering on mane and re-push
+
