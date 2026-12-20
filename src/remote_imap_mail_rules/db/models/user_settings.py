@@ -21,4 +21,6 @@ class UserSettings(Base):
     cache_max_age_days: Mapped[int] = mapped_column(Integer, default=30)
     #: When the mail view marks a mail read by itself: `off`, `open` (when it is opened) or `scrolled` (once scrolled to the end).
     auto_read: Mapped[str] = mapped_column(String(16), default="off", server_default="off")
+    #: How the watcher watches folders that have no setting of their own, see `watch_plan.WatchMode`.
+    watch_mode: Mapped[str] = mapped_column(String(16), default="auto", server_default="auto")
 # end class

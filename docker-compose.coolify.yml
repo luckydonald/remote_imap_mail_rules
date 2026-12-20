@@ -33,6 +33,7 @@ services:
       - IMAP_PAGE_SIZE=${IMAP_PAGE_SIZE:-50}
       - IMAP_POLL_INTERVAL=${IMAP_POLL_INTERVAL:-60}
       - IMAP_TIMEOUT=${IMAP_TIMEOUT:-60}
+      - IMAP_MAX_CONNECTIONS=${IMAP_MAX_CONNECTIONS:-15}
 
       # Keep false until the rules are trusted: true moves, flags and marks mails for real.
       - ACTIONS_ENABLED=${ACTIONS_ENABLED:-false}

@@ -11,7 +11,7 @@ async def get_settings(session: AsyncSession) -> UserSettings:
     row = await session.get(UserSettings, ROW_ID)
     if row is None:
         row = UserSettings(id=ROW_ID, cache_unread=True, cache_opened_unread=True, cache_inbox=True, cache_inbox_count=200, cache_max_age_days=30,
-                           auto_read="off")
+                           auto_read="off", watch_mode="auto")
     # end if
     return row
 # end def

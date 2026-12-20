@@ -27,6 +27,7 @@ Read from the environment and from `.env` in the working directory (see `.exampl
 | `IMAP_PASSWORD` | optional, see above | Login password. |
 | `IMAP_PAGE_SIZE` | `50` | Mails per page when loading a folder. |
 | `IMAP_POLL_INTERVAL` | `60` | Seconds between polls when the server has no IDLE. |
+| `IMAP_MAX_CONNECTIONS` | `15` | Most connections open at once per mailbox login, at least 5. Keep it below the mail server's own limit (Dovecot's `mail_max_userip_connections`: 20). |
 | `RULES_PATH` | `rules/example.yml` for the demo, unset for the server | The YAML rules file. When set, the server edits this file; when unset, the rules live in the database. |
 | `DATA_DIR` | `data` (`/data` in the container) | Where the server keeps what is not in the database: the rules mirror in `rules/` and the git credentials in `git/`. |
 | `RULES_DIR` | `DATA_DIR/rules` | The folder git tracks. With `RULES_PATH` set, that file's folder is tracked instead. |
@@ -154,6 +155,9 @@ The first matching rule (in file order) wins; if it changed the mail the rules a
 In the rule editor the **Dry run** button of a rule shows what the rules would do to the mails it covers, without changing anything; **Run now** applies it once the server is allowed to.
 Headers, flags, size and structure are loaded per page (newest first), bodies are downloaded lazily and only when a rule needs `body_text` or `body_html`.
 New mails are noticed via `IDLE` push when the server supports it, otherwise by polling every `IMAP_POLL_INTERVAL` seconds; flag changes are detected with `CONDSTORE`, where available.
+
+A watched folder is either live (its own connection with `IDLE`, so instant) or scheduled (all scheduled folders of an account share one connection and are checked once per poll interval).
+By default up to 10 folders of an account are live, with more only the INBOX; change that for all folders or single ones under Settings > Watching.
 A location with `recursive: true` covers the folder and the folders below it as they exist at start-up; folders that do not exist are skipped with a warning.
 Folder names are used as the server sends them (modified UTF-7 for non-ASCII names).
 

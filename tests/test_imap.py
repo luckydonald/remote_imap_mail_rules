@@ -341,3 +341,47 @@ async def test_watch_falls_back_to_polling_without_idle() -> None:
         await events.aclose()
     # end with
 # end def
+
+
+@pytest.mark.parametrize("stage", ["before_idling", "waiting", "leaving"])
+async def test_cancelled_watch_sends_one_done_and_closes_the_socket(stage: str) -> None:
+    server = FakeServer()
+    server.add("INBOX", 1, "one")
+    server.stall_idle = stage == "before_idling"
+    server.idle_reply_delay = 0.1 if stage == "leaving" else 0.0
+    client = ImapClient(make_settings(), server.connect)
+
+    async def run() -> None:
+        async with client:
+            await client.examine("INBOX")
+            async for _ in watch(client, "INBOX", poll_interval=0.01, idle_timeout=5):
+                pass
+            # end for
+        # end with
+    # end def
+
+    task = asyncio.create_task(run())
+    await asyncio.sleep(0.02)
+    if stage == "leaving":
+        server.push()
+        await asyncio.sleep(0.02)
+    # end if
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await asyncio.wait_for(task, timeout=2)
+    # end with
+    [connection] = server.connections
+    assert connection.sent[-4:] == ["IDLE", "DONE", "IDLE OK", "LOGOUT"]
+    assert connection.protocol.transport is not None and connection.protocol.transport.closed
+# end def
+
+
+async def test_close_closes_the_socket_when_logout_fails() -> None:
+    server = FakeServer()
+    client = ImapClient(make_settings(), server.connect)
+    await client.connect()
+    [connection] = server.connections
+    connection.broken = True
+    await client.close()
+    assert connection.protocol.transport is not None and connection.protocol.transport.closed
+# end def

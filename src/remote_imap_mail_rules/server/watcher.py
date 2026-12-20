@@ -16,14 +16,16 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from ..config import ImapSettings
 from ..db import accounts as account_repository
-from ..db import mail_events
+from ..db import folder_watch, mail_events, user_settings
 from ..db.crypto import CryptoError
 from ..db.models import Account, EventKind, MailEvent
 from ..actions import MAX_MOVES, ActionRunner, ChainResult, StepStatus
+from ..backoff import Backoff
 from ..imap.client import ConnectionFactory, ImapError
 from ..mail import Mail
 from ..matching import Change, FlagChange, MailGone, MatchKind, RuleMatch, matches
 from ..rules.loader import parse_rules
+from ..watch_plan import RESERVED_CONNECTIONS, FolderPlan, WatchMode, plan_watch
 from .rules_store import RulesStore
 
 logger = logging.getLogger(__name__)
@@ -61,6 +63,16 @@ class Job:
     folder: str
     uid: int | None
     started_at: datetime
+# end class
+
+
+@dataclass(frozen=True)
+class WatchedFolders:
+    """The folders of an account as the watching expanded them, and what limits their plan."""
+
+    folders: list[str]
+    idle: bool
+    live_max: int
 # end class
 
 
@@ -167,6 +179,10 @@ class Watcher:
         self.last_run: datetime | None = None
         self.due: dict[tuple[UUID, str], datetime | None] = {}
         self.jobs: dict[tuple[Any, ...], Job] = {}
+        #: Kept over a restart, so `/api/watch` can answer while the folders are listed again.
+        self.folders: dict[UUID, WatchedFolders] = {}
+        #: Keeps two saves in quick succession from running old and new connections side by side.
+        self.lock = asyncio.Lock()
     # end def
 
     def start(self) -> None:
@@ -176,6 +192,12 @@ class Watcher:
     # end def
 
     async def stop(self) -> None:
+        async with self.lock:
+            await self.halt()
+        # end with
+    # end def
+
+    async def halt(self) -> None:
         task, self.task = self.task, None
         self.due.clear()
         self.jobs.clear()
@@ -189,31 +211,39 @@ class Watcher:
     # end def
 
     async def restart(self) -> None:
-        await self.stop()
-        self.start()
+        async with self.lock:
+            await self.halt()
+            self.start()
+        # end with
     # end def
 
     async def run(self) -> None:
         async with self.session_factory() as session:
             account_ids = [account.id for account in await account_repository.list_accounts(session)]
         # end with
+        for gone in set(self.folders) - set(account_ids):
+            del self.folders[gone]
+        # end for
         await asyncio.gather(*(self.watch_account(account_id) for account_id in account_ids))
     # end def
 
     async def watch_account(self, account_id: UUID) -> None:
-        """Follows the account; a connection failure is retried after `retry_delay`, a bad setup waits for the next `restart()`."""
+        """Follows the account; a failure to connect is retried with growing delays (`Backoff`), a bad setup waits for the next `restart()`."""
+        backoff = Backoff(self.retry_delay)
         while True:
             try:
-                await self.follow(account_id)
+                await self.follow(account_id, backoff)
                 return
             except asyncio.CancelledError:
                 raise
             except (ImapError, AioImapException, OSError, TimeoutError) as error:
-                logger.warning("Watching account %s failed, retrying in %.0f s: %s", account_id, self.retry_delay, error)
-            except Exception:
-                logger.exception("Watching account %s crashed, retrying in %.0f s", account_id, self.retry_delay)
+                delay = backoff.delay(error)
+                logger.warning("Watching account %s failed, retrying in %.0f s: %s", account_id, delay, error)
+            except Exception as error:
+                delay = backoff.delay(error)
+                logger.exception("Watching account %s crashed, retrying in %.0f s", account_id, delay)
             # end try
-            await asyncio.sleep(self.retry_delay)
+            await asyncio.sleep(delay)
         # end while
     # end def
 
@@ -291,9 +321,11 @@ class Watcher:
         queue.put_nowait(Seen(mail))
     # end def
 
-    async def follow(self, account_id: UUID) -> None:
+    async def follow(self, account_id: UUID, backoff: Backoff) -> None:
         async with self.session_factory() as session:
             account = await account_repository.get_account(session, account_id)
+            main_mode = WatchMode((await user_settings.get_settings(session)).watch_mode)
+            overrides = (await folder_watch.list_modes(session)).get(account_id, {})
         # end with
         if account is None:
             return
@@ -315,6 +347,14 @@ class Watcher:
             logger.warning("Not watching account %s: the rules are invalid: %s", account_id, error)
             return
         # end try
+        live_max = settings.imap_max_connections - RESERVED_CONNECTIONS
+
+        def plan(folders: list[str], idle: bool) -> list[FolderPlan]:
+            backoff.reset()  # the login worked, the folders are listed
+            self.folders[account_id] = WatchedFolders(folders, idle, live_max)
+            return plan_watch(folders, main_mode, overrides, live_max, idle)
+        # end def
+
         queue: asyncio.Queue[Entry] = asyncio.Queue()
         pending: set[tuple[str, int, int | None]] = set()
         own = OwnChanges()
@@ -324,7 +364,7 @@ class Watcher:
             async for found in matches(
                 settings, rule_file, self.imap_factory, on_inspect=lambda mail: self.inspected(account_id, mail, queue),
                 on_change=lambda change: own.report(change, queue), on_poll=self.ticked,
-                on_schedule=lambda folder, due: self.scheduled(account_id, folder, due),
+                on_schedule=lambda folder, due: self.scheduled(account_id, folder, due), plan=plan, retry=lambda: Backoff(self.retry_delay),
             ):
                 queue.put_nowait(found)
                 key = (found.mail.folder, found.mail.uid, found.mail.uidvalidity)

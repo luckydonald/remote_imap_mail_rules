@@ -26,5 +26,6 @@ class ImapSettings(BaseSettings):
     imap_page_size: int = Field(default=50, ge=1, description="Mails per page when loading a folder.")
     imap_poll_interval: float = Field(default=60.0, gt=0, description="Seconds between polls when the server has no IDLE.")
     imap_timeout: float = Field(default=60.0, gt=0, description="Seconds to wait for the server to answer one IMAP command.")
+    imap_max_connections: int = Field(default=15, ge=5, description="Most connections open at once per mailbox login.")
     rules_path: Path = Path("rules/example.yml")
 # end class

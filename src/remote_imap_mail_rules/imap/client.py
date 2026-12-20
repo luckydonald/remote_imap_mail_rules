@@ -17,6 +17,8 @@ from ..mail import Attachment, Bodies, Mail
 from .bodystructure import Part, parse_parts
 from .connection import ImapConnection
 from .fetch import parse_fetch, parse_folder_counts, parse_folder_state, parse_list, parse_new_uid, parse_search
+from .idle import end_idle
+from .limits import connection_limit
 from .models import FetchedMessage, FolderCounts, FolderInfo, FolderState, Moved, RawMessage
 from .sexpr import Chunk
 from .transfer import decode_transfer
@@ -46,6 +48,11 @@ def response_text(response: aioimaplib.Response) -> str:
 
 
 TRANSIENT_LOGIN_CODES = ("UNAVAILABLE", "SERVERBUG", "INUSE", "LIMIT")
+
+
+class ImapLimitError(ImapError):
+    """This app already has `IMAP_MAX_CONNECTIONS` open for the login and none was given back in time."""
+# end class
 
 
 class ImapLoginError(ImapError):
@@ -96,15 +103,22 @@ async def cancel_leftover_tasks(connection: ImapConnection) -> None:
 
 
 async def release(connection: ImapConnection) -> None:
-    """Ends `IDLE`, logs out (best effort) and cancels the tasks `aioimaplib` leaves behind, so nothing is garbage collected while pending."""
+    """Ends `IDLE`, logs out (best effort), closes the socket and cancels the tasks `aioimaplib` leaves behind.
+
+    The socket is closed whatever happens to `LOGOUT`, else the server keeps counting the connection.
+    """
     try:
-        if connection.has_pending_idle():
-            connection.idle_done()
+        # A `LOGOUT` would only wait for an `IDLE` that does not end.
+        if await end_idle(connection):
+            await connection.logout()
         # end if
-        await connection.logout()
     except (TimeoutError, aioimaplib.AioImapException, OSError):
         pass
     finally:
+        transport = connection.protocol.transport
+        if transport is not None:
+            transport.close()
+        # end if
         await cancel_leftover_tasks(connection)
     # end try
 # end def
@@ -148,6 +162,7 @@ class ImapClient(AbstractAsyncContextManager["ImapClient"]):
         self.folder: str | None = None
         self.state: FolderState | None = None
         self.writable = False
+        self.slot: asyncio.Semaphore | None = None
     # end def
 
     async def __aenter__(self) -> "ImapClient":
@@ -160,23 +175,46 @@ class ImapClient(AbstractAsyncContextManager["ImapClient"]):
     # end def
 
     async def connect(self) -> None:
-        connection = self.factory(self.settings)
+        """Waits up to `imap_timeout` for one of the login's connections to be free, which `close()` gives back."""
+        slot = connection_limit(self.settings)
         try:
-            await connection.wait_hello_from_server()
-            check_login(await connection.login(self.settings.imap_username, self.settings.imap_password.get_secret_value()))
+            # The timeout also ends two moves between the same accounts waiting for each other.
+            async with asyncio.timeout(self.settings.imap_timeout):
+                await slot.acquire()
+            # end with
+        except TimeoutError as error:
+            raise ImapLimitError(f"all {self.settings.imap_max_connections} connections of this mailbox are in use") from error
+        # end try
+        try:
+            connection = self.factory(self.settings)
+            try:
+                await connection.wait_hello_from_server()
+                check_login(await connection.login(self.settings.imap_username, self.settings.imap_password.get_secret_value()))
+            except BaseException:
+                # Not ours yet, so `close()` would never see it: a rejected, timed out or cancelled login must not leave its tasks pending.
+                await release(connection)
+                raise
+            # end try
         except BaseException:
-            # Not ours yet, so `close()` would never see it: a rejected, timed out or cancelled login must not leave its tasks pending.
-            await release(connection)
+            slot.release()
             raise
         # end try
-        self.connection = connection
+        self.connection, self.slot = connection, slot
     # end def
 
     async def close(self) -> None:
         connection, self.connection = self.connection, None
-        if connection is not None:
-            await release(connection)
+        slot, self.slot = self.slot, None
+        if connection is None:
+            return
         # end if
+        try:
+            await release(connection)
+        finally:
+            if slot is not None:
+                slot.release()
+            # end if
+        # end try
     # end def
 
     @property

@@ -2,6 +2,7 @@
 
 import asyncio
 import re
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime
 
@@ -32,12 +33,30 @@ class FakeFolder:
 # end class
 
 
+class FakeTransport:
+    """The socket. Only `close()` really ends a connection on the server, so tests look at `closed`."""
+
+    def __init__(self, on_close: Callable[[], None]) -> None:
+        self.closed = False
+        self.on_close = on_close
+    # end def
+
+    def close(self) -> None:
+        if not self.closed:
+            self.closed = True
+            self.on_close()
+        # end if
+    # end def
+# end class
+
+
 @dataclass
 class FakeProtocol:
     """Like `aioimaplib`: the state is AUTH after login and stays there on EXAMINE (only SELECT would change it)."""
 
     capabilities: set[str]
     state: str = "AUTH"
+    transport: FakeTransport | None = None
 # end class
 
 
@@ -50,6 +69,8 @@ class FakeServer:
         self.commands: list[str] = []
         self.push_queues: list[asyncio.Queue[Response]] = []
         self.stall_idle = False
+        self.idle_reply_delay = 0.0
+        self.connections: list[FakeConnection] = []
         self.login_answer: Response | None = None
     # end def
 
@@ -88,7 +109,9 @@ class FakeServer:
     # end def
 
     def connect(self, settings: ImapSettings) -> "FakeConnection":
-        return FakeConnection(self)
+        connection = FakeConnection(self)
+        self.connections.append(connection)
+        return connection
     # end def
 # end class
 
@@ -120,10 +143,13 @@ def fetch_lines(message: FakeMessage, fields: str) -> list[bytes | bytearray]:
 class FakeConnection:
     def __init__(self, server: FakeServer) -> None:
         self.server = server
-        self.protocol = FakeProtocol(server.capabilities)
+        self.protocol = FakeProtocol(server.capabilities, transport=FakeTransport(self.drop))
         self.selected: str | None = None
         self.writable = False
         self.idle = False
+        self.done_sent = False
+        self.broken = False
+        self.sent: list[str] = []
         self.tasks: set[asyncio.Future[object]] = set()
         self.queue: asyncio.Queue[Response] = asyncio.Queue()
         server.push_queues.append(self.queue)
@@ -131,6 +157,7 @@ class FakeConnection:
 
     def log(self, command: str) -> None:
         self.server.commands.append(command)
+        self.sent.append(command)
     # end def
 
     def require_selected(self, command: str) -> None:
@@ -150,10 +177,18 @@ class FakeConnection:
 
     async def logout(self) -> Response:
         self.log("LOGOUT")
+        if self.broken:
+            # The reader died on an unexpected tagged response, so no answer arrives any more.
+            raise TimeoutError
+        # end if
+        self.drop()
+        return Response("OK", [b"bye"])
+    # end def
+
+    def drop(self) -> None:
         if self.queue in self.server.push_queues:
             self.server.push_queues.remove(self.queue)
         # end if
-        return Response("OK", [b"bye"])
     # end def
 
     def folder(self, name: str) -> FakeFolder:
@@ -315,6 +350,8 @@ class FakeConnection:
     async def idle_start(self, timeout: float = 0) -> object:
         self.log("IDLE")
         self.require_selected("IDLE")
+        # Pending as soon as it is sent, whether or not the server has said `+ idling` yet.
+        self.idle, self.done_sent = True, False
         if self.server.stall_idle:
             # Like aioimaplib: the `IDLE` task is registered, and a cancelled caller does not stop it.
             task = asyncio.ensure_future(asyncio.Event().wait())
@@ -322,7 +359,6 @@ class FakeConnection:
             task.add_done_callback(self.tasks.discard)
             await asyncio.wait({task})
         # end if
-        self.idle = True
         return None
     # end def
 
@@ -332,7 +368,23 @@ class FakeConnection:
 
     def idle_done(self) -> None:
         self.log("DONE")
+        if not self.idle or self.done_sent:
+            # The real server answers `DONE BAD`, which `aioimaplib` cannot match to a command.
+            self.broken = True
+            return
+        # end if
+        self.done_sent = True
+        if self.server.idle_reply_delay:
+            asyncio.get_running_loop().call_later(self.server.idle_reply_delay, self.end_idle)
+        else:
+            self.end_idle()
+        # end if
+    # end def
+
+    def end_idle(self) -> None:
+        """The tagged reply to `IDLE`."""
         self.idle = False
+        self.sent.append("IDLE OK")
     # end def
 
     def has_pending_idle(self) -> bool:

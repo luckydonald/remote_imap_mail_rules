@@ -8,6 +8,7 @@ import GitView from './GitView.vue'
 import OnlineOnly from './OnlineOnly.vue'
 import SettingsGeneral from './SettingsGeneral.vue'
 import SettingsStats from './SettingsStats.vue'
+import SettingsWatching from './SettingsWatching.vue'
 
 defineEmits<{ unauthorized: [] }>()
 
@@ -15,6 +16,7 @@ const route = useRoute()
 const parts = [
   { name: 'settings-general', label: 'General' },
   { name: 'settings-accounts', label: 'Accounts' },
+  { name: 'settings-watching', label: 'Watching' },
   { name: 'settings-git', label: 'Git' },
   { name: 'settings-log', label: 'Action log' },
   { name: 'settings-stats', label: 'Stats' },
@@ -39,6 +41,7 @@ const current = computed(() => route.name)
       <ActionLogView @unauthorized="$emit('unauthorized')" />
     </OnlineOnly>
     <SettingsStats v-else-if="current === 'settings-stats'" />
+    <OnlineOnly v-else-if="current === 'settings-watching'"><SettingsWatching /></OnlineOnly>
     <SettingsGeneral v-else />
   </template>
 </template>

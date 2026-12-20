@@ -31,7 +31,13 @@ class ImapConnection(Protocol):
 # end class
 
 
+class Transport(Protocol):
+    def close(self) -> None: ...
+# end class
+
+
 class ProtocolState(Protocol):
     capabilities: set[str]
     state: str
+    transport: Transport | None
 # end class

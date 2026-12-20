@@ -1699,3 +1699,25 @@ If I remember right, we log movements of mail, so we can query that database for
 
 ❯ Fold only your own ai prompt, not the one of the other agent.
 
+❯ I'm still getting `The mail server refused the login, it has too many connections open. The mail server said: [LIMIT] Maximum number of connections from user+IP exceeded (mail_max_userip_connections=20)`  very often. How can we reduce that?
+
+❯ Yeah write a plan.
+
+❯ The login errors are likely from another account which I added, which never managed to log in, not from the main account. Let me approve the plan.
+
+❯ However, I think there was the feature to watch the folders specified in the rules. I'd like to kinda keep this feature, but have it be a user setting. I think I can clean up my config a bit more to check less folders, but until then this would already help.
+The setting would also allow you to toggle each of those folders's connection between (release/auto/force) or something better named. The intention is that you may have folders other than INBOX itself which are for that particular user a MUST have instant action. Auto is the same as not storing a setting, i.e. follow the main setting. And there we can have an auto setting which decides based on count of how many folders we would need to look into, more than 10 would mean the cycle approach for all folders after INBOX in auto mode.
+
+❯ Plan accepted, auto mode.
+
+❯ Command denied: `Bash`
+
+❯ Conversation compacted <kbd>manual</kbd>:
+> - [Result (`14294` chars, `14 KB`)](output/compact/005.70f28945-901b-4880-8342-9460c57d4898/result.md)
+
+❯ Continue the unfinished work from where it stopped. Resume each subagent that stopped partway with its existing ID, and have it continue from its saved progress. Don't redo finished work, interrupt anything still running, or restart what the user canceled. If a subagent can't be resumed, say so. This is an automated scheduled message.
+
+❯ rebase onto `mane`.
+
+❯ Use our placement/commit of our ai prompt, instead of `mane` one's.
+

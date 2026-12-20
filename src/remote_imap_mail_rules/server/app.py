@@ -15,7 +15,7 @@ from ..db.engine import create_engine, create_session_factory
 from ..db.migrate import upgrade
 from ..imap.client import ConnectionFactory, connect_aioimaplib
 from ..mcp_server.server import mount_mcp
-from .api import accounts, auth, check, dry_run, editor, events, git, log, mail, mcp_tokens, public, sample_error, settings as settings_api, stats
+from .api import accounts, auth, check, dry_run, editor, events, git, log, mail, mcp_tokens, public, sample_error, settings as settings_api, stats, watch
 from .auth import require_login
 from .check_cache import CheckCache
 from .git_repo import GitRepo
@@ -113,6 +113,7 @@ def create_app(
     app.include_router(dry_run.router, prefix="/api/dry-run", tags=["dry-run"], dependencies=protected)
     app.include_router(sample_error.router, prefix="/api/sample-error", tags=["sample-error"], dependencies=protected)
     app.include_router(events.router, prefix="/api/mail", tags=["mail"], dependencies=protected)
+    app.include_router(watch.router, prefix="/api/watch", tags=["watch"], dependencies=protected)
     app.include_router(log.router, prefix="/api/log", tags=["log"], dependencies=protected)
     app.include_router(stats.router, prefix="/api/stats", tags=["stats"], dependencies=protected)
     mcp_server = mount_mcp(app)

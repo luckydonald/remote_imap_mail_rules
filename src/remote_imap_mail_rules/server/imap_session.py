@@ -11,11 +11,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..db import accounts as repository
 from ..db.crypto import CryptoError
-from ..imap.client import ConnectionFactory, ImapClient, ImapError, ImapLoginError
+from ..imap.client import ConnectionFactory, ImapClient, ImapError, ImapLimitError, ImapLoginError
 from .settings import ServerSettings
 
 MAX_CONNECTIONS = 3
-"""How many connections of one account the requests of the browser open at once; mail servers cap them per user and IP, and the watcher has its own."""
+"""How many connections of one account the requests of the browser open at once; mail servers cap them per user and IP, and the watcher needs some too."""
 
 
 def mail_server_error(status: int, code: str, message: str, server: str | None = None) -> HTTPException:
@@ -35,7 +35,8 @@ async def imap_session(request: Request, session: AsyncSession, account_id: UUID
     """404 for an unknown account, 503 if the password cannot be decrypted, 424 if the server rejects the login, 429 if it has too many connections,
     502 / 504 if it fails otherwise. The mail server's failures have the `detail` of `mail_server_error`.
 
-    At most `MAX_CONNECTIONS` per account are open at once, further requests wait for one. 424 and 429 and not a 5xx: a wrong password or a full
+    At most `MAX_CONNECTIONS` per account are open at once, further requests wait for one. `IMAP_MAX_CONNECTIONS`
+    limits all connections of the mailbox login, see `imap/limits.py`. 424 and 429 and not a 5xx: a wrong password or a full
     server is no bug, and the Sentry integrations report every 5xx `HTTPException`. The login itself is noted on the account by
     `login_log.recording_factory`.
     """
@@ -74,6 +75,8 @@ async def imap_session(request: Request, session: AsyncSession, account_id: UUID
             raise mail_server_error(502, "imap_failed", "The mail server could not log us in right now.", e.server_text) from e
         # end if
         raise mail_server_error(424, "imap_login", "The mail server rejected the login.", e.server_text) from e
+    except ImapLimitError as e:
+        raise mail_server_error(429, "imap_limit", "All connections to the mail server are in use, try again in a moment.") from e
     except ImapError as e:
         raise mail_server_error(502, "imap_failed", "The mail server failed.", e.server_text) from e
     except (aioimaplib.AioImapException, OSError) as e:

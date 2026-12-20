@@ -712,3 +712,17 @@ async def test_imap_error_of_the_actions_is_a_warning(
     # end with
     assert [record.levelname for record in caplog.records if record.name == "remote_imap_mail_rules.server.watcher"] == ["WARNING"]
 # end def
+
+
+async def test_two_restarts_at_once_leave_one_watcher(factory: async_sessionmaker[AsyncSession]) -> None:
+    server = FakeServer()
+    server.add("INBOX", 1, "invoice")
+    watcher = make_watcher(factory, server)
+    watcher.start()
+    await asyncio.sleep(0.1)
+    await asyncio.gather(watcher.restart(), watcher.restart(), watcher.restart())
+    await asyncio.sleep(0.1)
+    assert sum(not connection.protocol.transport.closed for connection in server.connections) == 1  # type: ignore[union-attr]
+    await watcher.stop()
+    assert all(connection.protocol.transport.closed for connection in server.connections)  # type: ignore[union-attr]
+# end def

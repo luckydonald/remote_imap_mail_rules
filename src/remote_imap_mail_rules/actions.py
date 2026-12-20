@@ -7,6 +7,7 @@ A move to another account copies the whole mail there first (`APPEND`) and delet
 A writer decides what a step really does: `ImapWriter` changes the mailbox, `VirtualWriter` only does the bookkeeping (dry run).
 """
 
+import asyncio
 import logging
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field, replace
@@ -336,8 +337,12 @@ def rules_for_mail(by_folder: dict[str, list[Rule[Never]]], mail: Mail) -> list[
 # end def
 
 
+IDLE_CLOSE_SECONDS = 60.0
+"""An `ActionRunner` closes its connections when no mail came for this long; the next one opens them again."""
+
+
 class ActionRunner:
-    """Runs the rules for real over single mails, on one connection of its own that opens with the first mail.
+    """Runs the rules for real over single mails, on one connection of its own that opens with a mail and closes after `IDLE_CLOSE_SECONDS`.
 
     Every mail is fetched fresh first (one cheap `FETCH`): the flags of a mail from a watcher may be stale, and its body loader would
     use the connection that sits in `IDLE`.
@@ -359,6 +364,9 @@ class ActionRunner:
         self.client: ImapClient | None = None
         self.target_clients: dict[UUID, ImapClient] = {}
         self.by_folder: dict[str, list[Rule[Never]]] = {}
+        self.idle_close_seconds = IDLE_CLOSE_SECONDS
+        self.timer: asyncio.TimerHandle | None = None
+        self.closing: asyncio.Task[None] | None = None
     # end def
 
     async def __aenter__(self) -> "ActionRunner":
@@ -370,11 +378,28 @@ class ActionRunner:
     # end def
 
     async def close(self) -> None:
+        self.stop_timer()
+        closing = self.closing
+        if closing is not None and closing is not asyncio.current_task():
+            await closing
+        # end if
         clients, self.target_clients = list(self.target_clients.values()), {}
         client, self.client = self.client, None
         for item in [*clients, *([client] if client is not None else [])]:
             await item.close()
         # end for
+    # end def
+
+    def stop_timer(self) -> None:
+        if self.timer is not None:
+            self.timer.cancel()
+            self.timer = None
+        # end if
+    # end def
+
+    def close_idle(self) -> None:
+        """The timer's callback. A task, so that a mail arriving now opens a new connection instead of cancelling the close half way."""
+        self.closing = asyncio.create_task(self.close())
     # end def
 
     async def target(self, account_id: UUID) -> ImapClient:
@@ -403,6 +428,7 @@ class ActionRunner:
 
     async def run(self, mail: Mail) -> ChainResult | None:
         """The result for the mail, or `None` if it is gone. A broken connection is dropped, so the next call reconnects."""
+        self.stop_timer()
         try:
             client = await self.open()
             fresh = await client.fetch_message(self.settings.imap_account_id, mail.folder, mail.uid)
@@ -413,6 +439,10 @@ class ActionRunner:
         except (ImapError, AioImapException, OSError, TimeoutError):
             await self.close()
             raise
+        finally:
+            if self.client is not None:
+                self.timer = asyncio.get_running_loop().call_later(self.idle_close_seconds, self.close_idle)
+            # end if
         # end try
     # end def
 # end class
