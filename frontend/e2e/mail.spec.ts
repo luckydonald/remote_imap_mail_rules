@@ -423,6 +423,7 @@ test('the rule button starts a rule from the mail', async ({ page }) => {
   await page.getByRole('button', { name: 'Rule ▾' }).click()
   await page.getByRole('menuitem', { name: 'New rule from this mail' }).click()
   await expect(page).toHaveURL(/\/rules\/1$/)
+  await expect(page.locator('.rule-list li.flash')).toContainText('From ')
 })
 
 test('the rule button selects the mail as the example without a new rule', async ({ page }) => {

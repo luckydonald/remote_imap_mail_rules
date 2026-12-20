@@ -1,7 +1,21 @@
 <script setup lang="ts">
+import { computed, toRaw, useTemplateRef, watch } from 'vue'
 import { useStore } from '@/model/store'
 
 const store = useStore()
+
+const list = useTemplateRef<HTMLUListElement>('list')
+/** The entry of a rule that was just created, `-1` without one. */
+const flashed = computed(() =>
+  store.file.rules.findIndex((rule) => toRaw(rule) === store.flashTarget),
+)
+watch(
+  // The element, not the index: coming from another screen the list is not there yet.
+  () => (flashed.value < 0 ? null : list.value?.children[flashed.value]),
+  // Not there in jsdom.
+  (entry) => entry?.scrollIntoView?.({ block: 'center', behavior: 'smooth' }),
+  { flush: 'post', immediate: true },
+)
 
 function problemCount(index: number): number {
   return store.problems.filter((problem) => problem.rule === index).length
@@ -15,11 +29,15 @@ function isActive(index: number): boolean {
 <template>
   <nav class="rule-list" aria-label="Rules">
     <h2>Rules</h2>
-    <ul>
+    <ul ref="list">
       <li
         v-for="(rule, index) in store.file.rules"
         :key="index"
-        :class="{ active: isActive(index), disabled: rule.enabled === false }"
+        :class="{
+          active: isActive(index),
+          disabled: rule.enabled === false,
+          flash: flashed === index,
+        }"
       >
         <button type="button" class="select" @click="store.view = { kind: 'rule', index }">
           <span class="name">{{ rule.name || '(unnamed)' }}</span>

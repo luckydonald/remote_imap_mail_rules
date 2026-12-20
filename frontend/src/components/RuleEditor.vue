@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, toRaw } from 'vue'
 import ActionsEditor from './ActionsEditor.vue'
 import ConditionNode from './ConditionNode.vue'
 import FieldValue from './FieldValue.vue'
@@ -15,6 +15,9 @@ const model = defineModel<Rule>('rule', { required: true })
 const props = defineProps<{ index: number }>()
 const store = useStore()
 
+/** Just created: the list entry does the scrolling. */
+const flashing = computed(() => store.flashTarget === toRaw(model.value))
+
 const problems = computed(() => store.problems.filter((problem) => problem.rule === props.index))
 
 function actions() {
@@ -29,7 +32,7 @@ function setDescription(text: string): void {
 </script>
 
 <template>
-  <section class="rule-editor">
+  <section class="rule-editor" :class="{ flash: flashing }">
     <ul v-if="problems.length > 0" class="problems">
       <li v-for="(problem, i) in problems" :key="i">
         <code>{{ problem.path }}</code> {{ problem.message }}

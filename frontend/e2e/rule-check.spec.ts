@@ -115,3 +115,54 @@ test('highlights only the matching rules in the list', async ({ page }) => {
   await expect(matching).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
   await dialog.screenshot({ path: 'test-results/rule-check-list.png' })
 })
+
+test('adds a condition from the rule check and highlights it', async ({ page }) => {
+  await mockServer(page, false, RULES)
+  await mockCheck(page)
+  await page.goto('/mail')
+  await logIn(page)
+  await page.locator('.mail-list').getByText('Subject 3').click()
+  await page.getByRole('button', { name: 'Rule ▾' }).click()
+  await page.getByRole('menuitem', { name: 'Check rules …' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Rule check' })
+  await dialog.getByRole('button', { name: /Invoices\s+matches/ }).click()
+  await dialog.getByRole('button', { name: 'Add from this mail' }).click()
+  await dialog.getByRole('button', { name: 'Insert into Invoices, whole rule, position 3' }).click()
+
+  await expect(dialog).toHaveCount(0)
+  await expect(page).toHaveURL(/\/rules\/0$/)
+  const added = page.locator('.node.flash')
+  await expect(added).toHaveClass(/node-address/)
+  await expect(added).toBeInViewport()
+  await expect(page.locator('.node.flash')).toHaveCount(0)
+})
+
+test('starts a rule from the rule check and scrolls to it', async ({ page }) => {
+  const many = Array.from(
+    { length: 40 },
+    (_, i) => `  - name: filler ${i}
+    locations:
+      - account_id: ${ACCOUNT_ID}
+    when:
+      type: bool
+      field: seen
+    actions:
+      - type: flag
+`,
+  ).join('')
+  await mockServer(page, false, RULES + many)
+  await mockCheck(page)
+  await page.goto('/mail')
+  await logIn(page)
+  await page.locator('.mail-list').getByText('Subject 3').click()
+  await page.getByRole('button', { name: 'Rule ▾' }).click()
+  await page.getByRole('menuitem', { name: 'Check rules …' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Rule check' })
+  await dialog.getByRole('button', { name: 'New rule from this mail' }).click()
+
+  await expect(page).toHaveURL(/\/rules\/41$/)
+  const entry = page.locator('.rule-list li.flash')
+  await expect(entry).toContainText('From ')
+  await expect(entry).toBeInViewport()
+  await expect(page.locator('.rule-list li.flash')).toHaveCount(0)
+})

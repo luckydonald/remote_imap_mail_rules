@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, inject, ref } from 'vue'
+import { computed, inject, ref, useTemplateRef } from 'vue'
 import ConfirmUnwrap from './ConfirmUnwrap.vue'
 import AddressEditor from './condition/TextLikeEditor.vue'
 import BoolEditor from './condition/BoolEditor.vue'
@@ -11,6 +11,7 @@ import TemplateUseEditor from './condition/TemplateUseEditor.vue'
 import { expressionTypes, newExpression, typeLabels, type ExpressionType } from '@/model/catalog'
 import { mark, markClass } from '@/model/check-text'
 import { CURRENT_TEMPLATE } from '@/model/context'
+import { useFlash } from '@/model/flash'
 import { useStore } from '@/model/store'
 import { usableTemplates } from '@/model/validate'
 import { fillExpression, type Granularity } from '@/model/fill-from-mail'
@@ -35,6 +36,7 @@ const store = useStore()
 const currentTemplate = inject(CURRENT_TEMPLATE, undefined)
 
 const node = computed(() => props.modelValue)
+const flashing = useFlash(useTemplateRef<HTMLElement>('block'), () => node.value)
 const isGroup = computed(() => ['all', 'any', 'not'].includes(node.value.type))
 
 /** Whether the example mail matches this block, `undefined` without a rule check. */
@@ -138,7 +140,7 @@ function wrap(type: 'all' | 'any' | 'not'): void {
 </script>
 
 <template>
-  <div class="node" :class="[`node-${node.type}`, { group: isGroup }]">
+  <div ref="block" class="node" :class="[`node-${node.type}`, { group: isGroup, flash: flashing }]">
     <div class="node-bar">
       <span
         v-if="checked !== undefined"

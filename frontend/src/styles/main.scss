@@ -1955,3 +1955,19 @@ button {
     margin: 0;
   }
 }
+
+// What was just created from a mail; as long as `FLASH_MS`.
+.flash {
+  animation: created-flash 1.2s ease-out;
+}
+
+@keyframes created-flash {
+  0%,
+  60% {
+    outline: 3px solid var(--accent);
+    background-color: color-mix(in srgb, var(--accent) 22%, var(--panel));
+  }
+  100% {
+    outline: 3px solid transparent;
+  }
+}

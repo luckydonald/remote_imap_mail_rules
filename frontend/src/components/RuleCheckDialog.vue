@@ -1,16 +1,19 @@
 <script setup lang="ts">
 /** The rule check of the open mail: every rule with its verdict, then one rule's tree. */
-import { computed, onUnmounted } from 'vue'
+import { computed, onUnmounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { verdictLabel, verdictText } from '@/model/check-text'
 import { describeStep } from '@/model/dry-run'
+import { useMailRules } from '@/model/mail-rules'
 import { useStore } from '@/model/store'
 import { locationOfView } from '@/router'
 import MailPreview from './MailPreview.vue'
 import RuleCheckNode from './RuleCheckNode.vue'
+import RuleInsertForm from './RuleInsertForm.vue'
 
 const store = useStore()
 const router = useRouter()
+const { newRuleFromMail } = useMailRules()
 onUnmounted(store.showCheck())
 
 const checks = computed(() => store.checkResult?.rules ?? [])
@@ -18,6 +21,13 @@ const picked = computed(() => {
   const index = store.checkDialog?.rule
   return index === null || index === undefined ? undefined : checks.value[index]
 })
+
+/** Whether the picked rule shows the places to add to, instead of its check. */
+const adding = ref(false)
+watch(
+  () => store.checkDialog?.rule,
+  () => (adding.value = false),
+)
 
 function close(): void {
   store.checkDialog = null
@@ -60,6 +70,13 @@ function openRule(index: number): void {
           ‹ All rules
         </button>
         <h4 class="check-title">{{ picked.name || '(unnamed)' }}</h4>
+        <RuleInsertForm
+          v-if="adding && store.context"
+          :context="store.context"
+          :rule="picked.index"
+        />
+      </template>
+      <template v-if="store.checkResult && picked && !adding">
         <p class="check-verdict" :class="picked.verdict ?? 'unknown'">{{ verdictText(picked) }}</p>
         <p v-if="picked.changedBy.length" class="hint">
           Checked with the flags as changed by {{ picked.changedBy.join(', ') }}.
@@ -80,7 +97,7 @@ function openRule(index: number): void {
           </p>
         </template>
       </template>
-      <ul v-else class="check-rules">
+      <ul v-else-if="store.checkResult && !picked" class="check-rules">
         <li v-for="check in checks" :key="check.index">
           <button
             type="button"
@@ -96,6 +113,22 @@ function openRule(index: number): void {
         </li>
       </ul>
       <footer>
+        <button
+          v-if="store.context && picked"
+          type="button"
+          class="ghost"
+          @click="adding = !adding"
+        >
+          {{ adding ? 'Back to the check' : 'Add from this mail' }}
+        </button>
+        <button
+          v-else-if="store.context && store.checkResult"
+          type="button"
+          class="ghost"
+          @click="newRuleFromMail(store.context)"
+        >
+          New rule from this mail
+        </button>
         <button v-if="picked" type="button" class="ghost" @click="openRule(picked.index)">
           Open rule
         </button>
