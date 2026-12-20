@@ -278,6 +278,8 @@ describe('AppShell', () => {
     const router = createAppRouter(createMemoryHistory())
     await router.push('/rules')
     const wrapper = mount(AppShell, { global: { plugins: [createPinia(), router] } })
+    // The editor comes after the spinner, which shows until it is clear there is no server.
+    await vi.waitFor(() => expect(wrapper.find('.mail-spinner').exists()).toBe(false))
     await wrapper.find('button.add').trigger('click')
     expect(wrapper.find('.rule-editor').exists()).toBe(true)
     // The new rule has an empty account id, which is not a UUID yet.
@@ -291,7 +293,7 @@ describe('AppShell', () => {
     const router = createAppRouter(createMemoryHistory())
     await router.push('/rules/templates')
     const wrapper = mount(AppShell, { global: { plugins: [createPinia(), router] } })
-    expect(wrapper.find('.templates').exists()).toBe(true)
+    await vi.waitFor(() => expect(wrapper.find('.templates').exists()).toBe(true))
     await router.push('/accounts')
     await flushPromises()
     expect(router.currentRoute.value.fullPath).toBe('/settings/accounts')

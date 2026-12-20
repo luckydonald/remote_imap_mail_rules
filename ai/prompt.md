@@ -1687,3 +1687,11 @@ If I remember right, we log movements of mail, so we can query that database for
 
 ❯ Fix [@`ai/errors/5.txt`](./errors/5.txt)
 
+❯ Add a loading spinner like the email emoji but with `📜` for the rules.
+
+❯ Conversation compacted <kbd>manual</kbd>:
+> - [Result (`9494` chars, `9.3 KB`)](output/compact/004.f464aeab-21d5-4161-a8cc-8000ae7f0ca4/result.md)
+
+❯ Conversation compacted <kbd>manual</kbd>:
+> - [Result (`11113` chars, `10.9 KB`)](output/compact/005.f464aeab-21d5-4161-a8cc-8000ae7f0ca4/result.md)
+

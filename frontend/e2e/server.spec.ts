@@ -54,6 +54,23 @@ test('loads the rules from the server, saves an edit and keeps the comment', asy
   expect(mock.puts[0]).toContain('Newsletters (copy)')
 })
 
+test('shows a loading spinner while the rules are fetched', async ({ page }) => {
+  await mockServer(page)
+  let release: () => void = () => {}
+  const gate = new Promise<void>((resolve) => (release = resolve))
+  await page.route('**/api/editor/rules', async (route) => {
+    await gate
+    await route.fallback()
+  })
+  await page.goto('/')
+  const spinner = page.locator('main .mail-spinner')
+  await expect(spinner).toContainText('📜')
+  await expect(spinner).toContainText('Loading rules…')
+  release()
+  await expect(page.locator('.notice')).toContainText('Loaded server-rules.yml')
+  await expect(spinner).toHaveCount(0)
+})
+
 test('shows what the server rejected', async ({ page }) => {
   await mockServer(page, ['rules.0.locations: Field required'])
   await page.goto('/')

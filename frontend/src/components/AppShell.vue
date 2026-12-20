@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import MailLogin from './MailLogin.vue'
+import MailSpinner from './MailSpinner.vue'
 import MailView from './MailView.vue'
 import RuleCheckDialog from './RuleCheckDialog.vue'
 import RuleEditor from './RuleEditor.vue'
@@ -31,6 +32,8 @@ const saving = ref(false)
 const online = ref(false)
 const loginRequired = ref(false)
 const askLogout = ref(false)
+/** Until the server's rules are there (or it is clear there are none to wait for). */
+const rulesLoading = ref(true)
 const route = useRoute()
 const router = useRouter()
 const screen = computed(() => route.meta.screen ?? 'rules')
@@ -65,6 +68,15 @@ const rulesLink = computed(() => locationOfView(store.view))
 
 /** Loads the server's rules file when a server answers; without one the editor stays file based. */
 async function connect(): Promise<void> {
+  rulesLoading.value = true
+  try {
+    await loadFromServer()
+  } finally {
+    rulesLoading.value = false
+  }
+}
+
+async function loadFromServer(): Promise<void> {
   const config = await fetchConfig()
   if (config === 'login') {
     loginRequired.value = true
@@ -324,8 +336,9 @@ onBeforeUnmount(() => {
     <div v-else class="body" :class="{ 'with-mail': online && store.panelOpen }">
       <RuleList />
       <main>
+        <MailSpinner v-if="rulesLoading" icon="📜" label="Loading rules…" />
         <RuleEditor
-          v-if="store.view.kind === 'rule' && store.file.rules[store.view.index]"
+          v-else-if="store.view.kind === 'rule' && store.file.rules[store.view.index]"
           :key="store.view.index"
           :rule="store.file.rules[store.view.index]!"
           :index="store.view.index"
