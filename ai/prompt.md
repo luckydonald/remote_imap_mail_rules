@@ -1727,3 +1727,5 @@ The setting would also allow you to toggle each of those folders's connection be
 
 ❯ Add the rule insertion tech to the rule check directly to smooth the user’s workflow. Also adding a rule that way (and from Mail > Rules dropdown) shall scroll down to the created Rule, highlighting it for a second.
 
+❯ Add a "load both" button next to load style and load images, to not need two requests for the full email.
+

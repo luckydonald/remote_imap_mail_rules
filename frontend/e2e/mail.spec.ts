@@ -375,6 +375,31 @@ test('lists the blocked images and loads them on request', async ({ page }) => {
   expect(calls.some((call) => call.includes('remote_images=true'))).toBe(true)
 })
 
+test('Load both allows styles and remote images in one request', async ({ page }) => {
+  const calls = await mockServer(page)
+  await page.route('**/api/mail/**/messages/3*', (route) => {
+    const url = new URL(route.request().url())
+    calls.push(url.search)
+    const both =
+      url.searchParams.get('remote_images') === 'true' && url.searchParams.get('styles') === 'true'
+    return route.fulfill({
+      json: {
+        ...DETAIL,
+        styles_blocked: !both,
+        blocked_images: both ? [] : ['https://t.example/a.gif'],
+        remote_images_allowed: both,
+        styles_allowed: both,
+      },
+    })
+  })
+  await openThird(page)
+  const before = calls.length
+  await page.getByRole('button', { name: 'Load both' }).click()
+  await expect(page.locator('.load-actions')).toHaveCount(0)
+  expect(calls.length - before).toBe(1)
+  expect(calls[calls.length - 1]).toContain('styles=true')
+})
+
 test('the header and the body scroll as one', async ({ page }) => {
   await mockServer(page)
   await openThird(page)

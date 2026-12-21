@@ -231,6 +231,16 @@ const unreadLabel = computed(() => (store.detail?.seen ? 'Mark unread' : 'Mark r
           >
             Load remote images
           </button>
+          <button
+            v-if="store.detail.styles_blocked && store.detail.blocked_images.length"
+            type="button"
+            class="ghost load-both"
+            :disabled="!store.isOnline"
+            :title="store.isOnline ? undefined : 'Not available offline'"
+            @click="store.allow({ styles: true, remoteImages: true })"
+          >
+            Load both
+          </button>
         </p>
         <iframe
           v-if="showHtml && store.detail.html"
